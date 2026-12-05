@@ -5,12 +5,17 @@
 namespace
 {
 	const PlatformDef kPracticePlatforms[] = { { 0.0f, 0.0f, 12.0f, 1.0f, 0.0f } };
-	const PlatformDef kBasicPlatforms[]    = { { 0.0f, 0.0f,  4.0f, 1.0f, 0.0f } };
-	const PlatformDef kPillarPlatforms[]   = { { 0.0f, 0.0f,  2.0f, 1.0f, 0.0f } };
-	const PlatformDef kBridgePlatforms[]   =
+	const PlatformDef kBasicPlatforms[]    = { { 0.0f, 0.0f,  7.0f, 1.0f, 0.0f } };	// 기본 바닥을 더 넓게
+	const PlatformDef kPillarPlatforms[]   = { { 0.0f, 0.0f,  2.0f, 1.0f, 0.0f } };	// 의도적으로 좁은 난이도 스테이지라 그대로 둠
+	const PlatformDef kBridgePlatforms[]   =	// 두 개로 나뉜 바닥(다리) - 각 조각을 더 넓게
 	{
-		{ -2.0f, 0.0f, 2.5f, 1.0f, 0.0f },
-		{  2.0f, 0.0f, 2.5f, 1.0f, 0.0f },
+		{ -2.5f, 0.0f, 3.5f, 1.0f, 0.0f },
+		{  2.5f, 0.0f, 3.5f, 1.0f, 0.0f },
+	};
+	const PlatformDef kFloorsPlatforms[]   =	// 1층(넓은 바닥) + 2층(가운데를 덮는 좁은 턱) 구조
+	{
+		{ 0.0f, 0.0f,  10.0f, 1.0f, 0.0f },	// 1층: 전체 폭을 덮는 넓은 바닥
+		{ 0.0f, 4.0f,   5.0f, 1.0f, 0.0f },	// 2층: 가운데에 떠 있는 좁은 발판, 양쪽은 그 아래 1층이 그대로 보임
 	};
 
 	// 스테이지마다 계절 고정 배정(PPT 요구사항): 기본 두 스테이지는 normal, 뒤로 갈수록 계절 효과 추가
@@ -20,6 +25,7 @@ namespace
 		{ "basic",    kBasicPlatforms,    1, Season_Normal },
 		{ "pillar",   kPillarPlatforms,   1, Season_Autumn },
 		{ "bridge",   kBridgePlatforms,   2, Season_Winter },
+		{ "floors",   kFloorsPlatforms,   2, Season_Normal },
 	};
 	const int kStageCount = sizeof(kStages) / sizeof(kStages[0]);
 

@@ -27,26 +27,27 @@ namespace
 	// 변환: scale=1/(이미지높이/2), local_x=(px-가로중심)*scale, local_y=(세로중심-py)*scale (이미지는 위가 y+)
 
 	// 커비: kirby1.png(493x459, 중심 246.5,229.5, scale=1/229.5)
-	// 몸통 원 1개 + 양쪽 귀 돌기 2개 + 아래 발 돌기 2개 = 원 5개 조합
+	// 몸통 원 1개 + 양쪽 귀 돌기 2개(작게, 튀어나온 부분만) + 아래 발 돌기 2개
 	void BuildKirby(Body* b)
 	{
 		b->BeginCompose();
 		b->AddCircleShape(Vec2( 0.0f,   0.0f), 0.93f);		// 몸통
-		b->AddCircleShape(Vec2(-0.90f,  0.30f), 0.24f);	// 왼쪽 귀
-		b->AddCircleShape(Vec2( 0.93f,  0.18f), 0.20f);	// 오른쪽 귀
-		b->AddCircleShape(Vec2(-0.55f, -0.95f), 0.14f);	// 왼쪽 발
-		b->AddCircleShape(Vec2( 0.55f, -0.95f), 0.14f);	// 오른쪽 발
+		b->AddCircleShape(Vec2(-0.98f,  0.33f), 0.14f);	// 왼쪽 귀(몸통 테두리 밖으로 튀어나온 만큼만)
+		b->AddCircleShape(Vec2( 0.97f,  0.20f), 0.12f);	// 오른쪽 귀
+		b->AddCircleShape(Vec2(-0.55f, -0.97f), 0.11f);	// 왼쪽 발
+		b->AddCircleShape(Vec2( 0.55f, -0.97f), 0.11f);	// 오른쪽 발
 	}
 
 	// 에이스: ACE1.png(382x362, 중심 191,181, scale=1/181)
-	// kMaxShapes(5) 전부 사용: 머리/몸통/치켜든 팔/뻗은 팔(팔꿈치~손)/다리 로 구성
+	// 불꽃 이펙트(테두리의 노란 아우라)는 범위에서 제외하고 실제 몸(머리카락/몸통/팔/다리)만 덮는다.
+	// 팔 2개는 원이 아니라 삼각형으로 - 팔은 둥글지 않고 어깨에서 손까지 가늘어지는 모양이라 삼각형이 훨씬 덜 남는다.
 	void BuildAce(Body* b)
 	{
 		b->BeginCompose();
-		b->AddCircleShape(Vec2( 0.669f,  0.420f), 0.453f);					// 머리(머리카락 포함)
-		b->AddBoxShape(Vec2( 0.077f, -0.215f), 0.0f,  Vec2(1.050f, 0.994f));	// 몸통(가슴~벨트)
-		b->AddCircleShape(Vec2(-0.547f,  0.215f), 0.442f);						// 위로 치켜든 팔(불길 포함)
-		b->AddCircleShape(Vec2( 0.829f, -0.475f), 0.359f);						// 앞으로 뻗은 팔(팔꿈치~손)
+		b->AddCircleShape(Vec2( 0.641f,  0.530f), 0.331f);					// 머리카락(얼굴은 몸통 박스가 이미 덮음)
+		b->AddBoxShape(Vec2( 0.133f, -0.215f), 0.0f,  Vec2(0.884f, 0.994f));	// 몸통(가슴~벨트, 얼굴 아래쪽 포함)
+		b->AddTriangleShape(Vec2( 0.050f, 0.503f), Vec2(-0.448f, 0.061f), Vec2(-0.641f, -0.519f));	// 위로 치켜든 팔(어깨~손)
+		b->AddTriangleShape(Vec2( 0.602f, 0.171f), Vec2( 1.017f, -0.271f), Vec2( 0.878f, -0.823f));	// 앞으로 뻗은 팔(어깨~손)
 		b->AddBoxShape(Vec2(-0.365f, -0.740f), 0.335f, Vec2(1.345f, 0.442f));	// 다리(대각선으로 뻗음)
 	}
 
@@ -57,14 +58,18 @@ namespace
 		b->AddBoxShape(Vec2(0.0f, 0.0f), 0.0f, Vec2(2.674f, 2.0f));
 	}
 
-	// 치이카와: chiikawa.png(738x414) 한 장에 코요한 캐릭터 3명이 붙어있지만 쪼개지 않고
-	// 하나의 큰 캐릭터로 취급 - 좌/우 둥근 원 2개 + 가운데를 잇는 박스로 전체 실루엣만 덮는다(중심 369,207, scale=1/207)
+	// 치이카와: chiikawa1.png(738x414) 한 장에 코요한 캐릭터 3명이 나란히 붙어있지만 쪼개지 않고
+	// 하나의 큰 캐릭터로 취급 - 단, 뭉뚱그린 큰 원 1개씩이 아니라 각 캐릭터마다 머리 원 + 몸통 원 2개씩(총 6개)으로
+	// 머리~몸통 사이 잘록한 윤곽을 살린다(중심 369,207, scale=1/207)
 	void BuildChiikawa(Body* b)
 	{
 		b->BeginCompose();
-		b->AddCircleShape(Vec2(-0.550f, -0.256f), 1.014f);					// 왼쪽+가운데 캐릭터
-		b->AddCircleShape(Vec2( 1.116f, -0.256f), 1.014f);					// 오른쪽(토끼) 캐릭터
-		b->AddBoxShape(Vec2( 0.0f,  0.275f), 0.0f, Vec2(3.141f, 0.676f));	// 머리 위쪽(리본·귀) 잇는 부분
+		b->AddCircleShape(Vec2(-1.188f,  0.179f), 0.531f);	// 왼쪽(리본) 캐릭터 머리
+		b->AddCircleShape(Vec2(-1.188f, -0.546f), 0.483f);	// 왼쪽(리본) 캐릭터 몸통
+		b->AddCircleShape(Vec2( 0.0f,    0.203f), 0.594f);	// 가운데(흰색) 캐릭터 머리
+		b->AddCircleShape(Vec2( 0.0f,   -0.546f), 0.483f);	// 가운데(흰색) 캐릭터 몸통
+		b->AddCircleShape(Vec2( 1.188f,  0.179f), 0.531f);	// 오른쪽(토끼) 캐릭터 머리
+		b->AddCircleShape(Vec2( 1.188f, -0.546f), 0.483f);	// 오른쪽(토끼) 캐릭터 몸통
 	}
 
 	// 루피(카피바라 인형): Lupy1.png(333x430, 중심 166.5,215, scale=1/215)
@@ -73,19 +78,20 @@ namespace
 		b->BeginCompose();
 		b->AddCircleShape(Vec2( 0.016f,  0.326f), 0.488f);	// 머리
 		b->AddCircleShape(Vec2(-0.007f, -0.535f), 0.465f);	// 몸통(배)
-		b->AddCircleShape(Vec2(-0.426f,  0.465f), 0.116f);	// 왼쪽 귀
-		b->AddCircleShape(Vec2( 0.412f,  0.488f), 0.116f);	// 오른쪽 귀
+		b->AddCircleShape(Vec2(-0.426f,  0.465f), 0.093f);	// 왼쪽 귀(작게, 튀어나온 만큼만)
+		b->AddCircleShape(Vec2( 0.412f,  0.488f), 0.093f);	// 오른쪽 귀
 		b->AddCircleShape(Vec2( 0.598f, -0.256f), 0.163f);	// 오른쪽 팔/꼬리 돌기
 	}
 
 	// 팝캣(고양이 밈): popcat1.png(256x302, 중심 128,151, scale=1/151)
+	// 고양이 귀는 둥글지 않고 뾰족하므로 원 대신 삼각형으로 구성
 	void BuildPopcat(Body* b)
 	{
 		b->BeginCompose();
-		b->AddCircleShape(Vec2( 0.013f,  0.205f), 0.563f);					// 머리
-		b->AddCircleShape(Vec2(-0.517f,  0.636f), 0.298f);					// 왼쪽 귀
-		b->AddCircleShape(Vec2( 0.444f,  0.735f), 0.265f);					// 오른쪽 귀
-		b->AddBoxShape(Vec2( 0.013f, -0.689f), 0.0f, Vec2(1.258f, 0.662f));	// 가슴/어깨
+		b->AddCircleShape(Vec2( 0.113f,  0.089f), 0.563f);					// 머리
+		b->AddBoxShape(Vec2( 0.013f, -0.675f), 0.0f, Vec2(1.325f, 0.642f));	// 가슴/어깨
+		b->AddTriangleShape(Vec2(-0.715f, 0.901f), Vec2(-0.550f, 0.172f), Vec2(-0.185f, 0.371f));	// 왼쪽 귀
+		b->AddTriangleShape(Vec2( 0.444f, 1.0f),   Vec2( 0.146f, 0.536f), Vec2( 0.675f, 0.570f));	// 오른쪽 귀
 	}
 
 	const float kDefaultGravityScale = 1.0f;

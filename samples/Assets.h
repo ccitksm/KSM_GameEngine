@@ -16,6 +16,7 @@ namespace Assets
 	const Texture& GetCharacterTexture(CharacterKind kind);			// 평소 기본 이미지(characters/<이름>1.png)
 	const Texture& GetCharacterImpactTexture(CharacterKind kind);		// 충돌 순간 잠깐 보여주는 이미지(characters/<이름>2.png, 없으면 기본 이미지 유지)
 	const Texture& GetTraitIconTexture(CharacterTrait trait);	// 특성 아이콘(대기 중인 캐릭터 특성 표시용)
+	const Texture& GetAutumnLeafTexture();	// 가을 스테이지 바람 연출용(effects/autumn_leaf.png)
 
 	const char* GetDropSoundPath();
 	const char* GetGameOverSoundPath();

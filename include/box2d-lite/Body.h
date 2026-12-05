@@ -37,7 +37,7 @@ struct Shape
 
 struct Body
 {
-	static const int kMaxShapes = 5;
+	static const int kMaxShapes = 8;
 
 	Body();
 

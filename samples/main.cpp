@@ -63,6 +63,8 @@ namespace
 	bool showCollisionDebug = false;	// G키로 토글 - 스프라이트 위에 실제 충돌 도형(와이어프레임)을 겹쳐 그려서 그림과 비교
 
 	float gustEffectPhase = 0.0f;
+
+	ImFont* casualFont = NULL;	// 조작키 안내 등 HUD용 - 캐쥬얼한 느낌을 위해 툴팁용 기본 폰트보다 크고 굵게 별도 로드
 }
 
 static void glfwErrorCallback(int error, const char* description)
@@ -70,14 +72,19 @@ static void glfwErrorCallback(int error, const char* description)
 	printf("GLFW error %d: %s\n", error, description);
 }
 
-static void DrawText(int x, int y, const char* string)
+// 캐쥬얼한 느낌을 위해 기본값을 큼직한 굵은 한글 폰트(casualFont)로 - 색은 줄마다 다르게 줘서 더 발랄하게
+static void DrawText(int x, int y, const char* string, ImVec4 color = ImVec4(1.0f, 0.75f, 0.55f, 1.0f), ImFont* font = casualFont)
 {
 	ImVec2 p;
 	p.x = float(x);
 	p.y = float(y);
 	ImGui::Begin("Overlay", NULL, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoScrollbar);
 	ImGui::SetCursorPos(p);
-	ImGui::TextColored(ImColor(230, 153, 153, 255), "%s", string);
+	if (font)
+		ImGui::PushFont(font);
+	ImGui::TextColored(color, "%s", string);
+	if (font)
+		ImGui::PopFont();
 	ImGui::End();
 }
 
@@ -195,7 +202,8 @@ static Vec2 FitHalfSizeToTexture(const Vec2& bodyWidth, const Texture& tex)
 	return 0.5f * size;
 }
 
-static void DrawSprite(Body* body, const Texture& tex, const Vec2& squash)
+// extraScale: 충돌 범위(body->width)는 그대로 둔 채 화면에 그려지는 크기만 키우고 싶을 때(캐릭터를 더 커 보이게) 사용
+static void DrawSprite(Body* body, const Texture& tex, const Vec2& squash, float extraScale = 1.0f)
 {
 	glEnable(GL_TEXTURE_2D);
 	glBindTexture(GL_TEXTURE_2D, tex.glId);
@@ -207,8 +215,8 @@ static void DrawSprite(Body* body, const Texture& tex, const Vec2& squash)
 
 	Mat22 R(body->rotation);
 	Vec2 h = FitHalfSizeToTexture(body->width, tex);
-	h.x *= squash.x;
-	h.y *= squash.y;
+	h.x *= squash.x * extraScale;
+	h.y *= squash.y * extraScale;
 
 	Vec2 v0 = body->position + R * Vec2(-h.x, -h.y);
 	Vec2 v1 = body->position + R * Vec2( h.x, -h.y);
@@ -406,42 +414,74 @@ static void DrawGustEffect(float amount, float direction)
 	glDisable(GL_BLEND);
 }
 
-// 겨울(환경 효과): 화면 전체에 눈이 계속 떨어지는 연출. 돌풍과 달리 세기 없이 항상 같은 강도로 보여준다.
+// 겨울(환경 효과): 화면 맨 위에서부터 눈이 계속 떨어지는 연출.
+// 카메라가 줌/팬 되는 월드 좌표 대신 화면 픽셀 좌표(ImGui 배경 드로우리스트)로 그려서,
+// 탑이 높아져 카메라가 움직여도 항상 화면 맨 위(y=0)에서 시작해 아래로 떨어지는 것처럼 보인다.
 static void DrawSnowEffect(float phase)
 {
-	glEnable(GL_BLEND);
-	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	ImDrawList* drawList = ImGui::GetOverlayDrawList();	// 이 imgui 버전엔 BackgroundDrawList가 없어서 오버레이 드로우리스트로 화면 전체에 그림
 
-	const int kFlakeCount = 40;
-	const float kAreaHalfWidth = 130.0f;
-	const float kAreaLoY = -20.0f;
-	const float kAreaHiY = 300.0f;
-	const float kAreaHeight = kAreaHiY - kAreaLoY;
-	const float kFallSpeed = 14.0f;
-	const float kSize = 0.35f;
+	const int kFlakeCount = 70;
+	const float kFallSpeed = 90.0f;	// 초당 픽셀
+	const float kSize = 2.5f;
+	const ImU32 kColor = IM_COL32(255, 255, 255, 215);
 
-	glColor4f(1.0f, 1.0f, 1.0f, 0.75f);
-	glBegin(GL_QUADS);
 	for (int i = 0; i < kFlakeCount; ++i)
 	{
 		// 눈송이마다 고정된 가짜-난수 시드(인덱스 기반)로 x 위치·낙하 속도·좌우 흔들림을 다르게 줌
 		float seed = (float)i * 37.123f;
-		float x = fmodf(seed, kAreaHalfWidth * 2.0f) - kAreaHalfWidth;
+		float x = fmodf(seed * 17.0f, (float)width);
 		float speed = kFallSpeed * (0.6f + fmodf(seed * 1.7f, 1.0f));
-		float sway = sinf(phase * 1.3f + seed) * 4.0f;
+		float sway = sinf(phase * 1.3f + seed) * 12.0f;
 
-		float y = kAreaHiY - fmodf(phase * speed + seed * 5.0f, kAreaHeight);
+		float y = fmodf(phase * speed + seed * 53.0f, (float)height);	// y=0(화면 맨 위)에서 시작해 아래로 흐름
 		float fx = x + sway;
 
-		glVertex2f(fx - kSize, y - kSize);
-		glVertex2f(fx + kSize, y - kSize);
-		glVertex2f(fx + kSize, y + kSize);
-		glVertex2f(fx - kSize, y + kSize);
+		drawList->AddCircleFilled(ImVec2(fx, y), kSize, kColor);
 	}
-	glEnd();
+}
 
-	glColor3f(1.0f, 1.0f, 1.0f);
-	glDisable(GL_BLEND);
+// 가을(환경 효과): 추상적인 선 대신 실제 낙엽 이미지가 화면을 가로질러 바람에 날리듯 빙글빙글 돌며 떠다니는 연출.
+// 화면 픽셀 좌표 기준(ImGui 오버레이 드로우리스트)이라 카메라 줌/팬과 무관하게 항상 같은 느낌으로 보인다.
+static void DrawAutumnWindEffect(float phase, const Texture& leafTex)
+{
+	if (!leafTex.valid)
+		return;
+
+	ImDrawList* drawList = ImGui::GetOverlayDrawList();
+	ImTextureID texId = (ImTextureID)(intptr_t)leafTex.glId;
+
+	const int kLeafCount = 10;
+	const float kBaseSize = 34.0f;
+	const float kDriftSpeed = 60.0f;	// 화면을 가로지르는 속도(초당 픽셀)
+	const float kBobAmount = 16.0f;	// 위아래로 살랑거리는 폭
+	const float kSpinSpeed = 1.4f;		// 초당 회전 위상
+
+	for (int i = 0; i < kLeafCount; ++i)
+	{
+		float seed = (float)i * 53.731f;
+		float laneY = fmodf(seed * 29.0f, (float)height);
+		float speed = kDriftSpeed * (0.6f + fmodf(seed * 1.3f, 1.0f));
+		float size = kBaseSize * (0.7f + fmodf(seed * 2.1f, 0.6f));
+
+		float wrapWidth = (float)width + size * 2.0f;
+		float x = fmodf(phase * speed + seed * 41.0f, wrapWidth) - size;
+		float y = laneY + sinf(phase * 0.9f + seed) * kBobAmount;
+		float angle = phase * kSpinSpeed + seed;
+
+		float hs = size * 0.5f;
+		float ca = cosf(angle) * hs;
+		float sa = sinf(angle) * hs;
+
+		ImVec2 p0(x - ca + sa, y - sa - ca);
+		ImVec2 p1(x + ca + sa, y + sa - ca);
+		ImVec2 p2(x + ca - sa, y + sa + ca);
+		ImVec2 p3(x - ca - sa, y - sa + ca);
+
+		drawList->AddImageQuad(texId, p0, p1, p2, p3,
+			ImVec2(0.0f, 0.0f), ImVec2(1.0f, 0.0f), ImVec2(1.0f, 1.0f), ImVec2(0.0f, 1.0f),
+			IM_COL32(255, 255, 255, 230));
+	}
 }
 
 static void Keyboard(GLFWwindow* window, int key, int scancode, int action, int mods)
@@ -476,6 +516,10 @@ static void Keyboard(GLFWwindow* window, int key, int scancode, int action, int 
 
 	case GLFW_KEY_4:
 		game.LoadStage(3);
+		break;
+
+	case GLFW_KEY_5:
+		game.LoadStage(4);
 		break;
 
 	case GLFW_KEY_A:
@@ -593,8 +637,14 @@ int main(int, char**)
 	// 한글 툴팁 표시용 - ImGui 기본 내장 폰트는 한글 글리프가 없어서 그냥 두면 빈 칸으로 보임.
 	// 윈도우 한글판에는 맑은 고딕이 항상 있으니 그걸 로드하고, 없으면(다른 언어판 등) 기본 폰트로 폴백.
 	ImGuiIO& io = ImGui::GetIO();
-	if (!io.Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\malgun.ttf", 18.0f, NULL, io.Fonts->GetGlyphRangesKorean()))
-		io.Fonts->AddFontDefault();
+	ImFont* koreanFont = io.Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\malgun.ttf", 18.0f, NULL, io.Fonts->GetGlyphRangesKorean());
+	if (!koreanFont)
+		koreanFont = io.Fonts->AddFontDefault();
+
+	// 캐쥬얼한 느낌의 조작키 HUD용 - 맑은 고딕 굵게를 더 크게(없으면 위에서 로드한 폰트로 폴백)
+	casualFont = io.Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\malgunbd.ttf", 24.0f, NULL, io.Fonts->GetGlyphRangesKorean());
+	if (!casualFont)
+		casualFont = koreanFont;
 
 	ImGui_ImplGlfw_InitForOpenGL(mainWindow, true);
 	ImGui_ImplOpenGL2_Init();
@@ -618,25 +668,25 @@ int main(int, char**)
 		ImGui::Begin("Overlay", NULL, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoScrollbar);
 		ImGui::End();
 
-		DrawText(5, 5, "Drop Box");
-		DrawText(5, 35, "Keys: Left/Right Move, Q/E Rotate, Space Drop");
-		DrawText(5, 65, "Keys: C Reroll, Z/X/V Swap Queue, 1-4 Stage, R Restart, Esc Quit");
-		DrawText(5, 95, "Keys: -/= Sound Volume Down/Up, G Toggle Collision Debug");
+		DrawText(5, 5, "Drop Box", ImVec4(1.0f, 0.55f, 0.25f, 1.0f));
+		DrawText(5, 35, "<- -> 이동 · Q/E 회전 · Space 떨어뜨리기", ImVec4(0.4f, 0.85f, 0.8f, 1.0f));
+		DrawText(5, 65, "C 리롤 · Z/X/V 대기열 교체 · 1~5 스테이지 선택 · R 다시하기 · Esc 종료", ImVec4(0.85f, 0.6f, 0.95f, 1.0f));
+		DrawText(5, 95, "- / = 음량 조절 · G 충돌 범위 보기", ImVec4(0.75f, 0.9f, 0.45f, 1.0f));
 
 		char stageBuffer[64];
-		sprintf(stageBuffer, "Stage %d: %s", game.GetStageIndex() + 1, game.GetStageName());
-		DrawText(5, 125, stageBuffer);
+		sprintf(stageBuffer, "스테이지 %d: %s", game.GetStageIndex() + 1, game.GetStageName());
+		DrawText(5, 130, stageBuffer, ImVec4(0.55f, 0.75f, 1.0f, 1.0f));
 
 		char heightBuffer[64];
-		sprintf(heightBuffer, "Height: %.2f", game.GetHeightScore());
-		DrawText(5, 155, heightBuffer);
+		sprintf(heightBuffer, "높이: %.2f", game.GetHeightScore());
+		DrawText(5, 160, heightBuffer, ImVec4(0.6f, 0.9f, 0.6f, 1.0f));
 
 		char volumeBuffer[32];
-		sprintf(volumeBuffer, "Volume: %d%%", (int)(GetSoundVolume() * 100.0f + 0.5f));
-		DrawText(5, 185, volumeBuffer);
+		sprintf(volumeBuffer, "음량: %d%%", (int)(GetSoundVolume() * 100.0f + 0.5f));
+		DrawText(5, 190, volumeBuffer, ImVec4(1.0f, 0.8f, 0.5f, 1.0f));
 
 		if (game.IsGameOver())
-			DrawText(5, 220, "Game Over! Press R to restart.");
+			DrawText(5, 225, "게임 오버! R 키를 눌러 다시 시작하세요.", ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
 
 		DrawQueuePanel(game);
 
@@ -682,7 +732,9 @@ int main(int, char**)
 		DrawBackground(Assets::GetBackgroundTexture(season));
 
 		gustEffectPhase += timeStep;
-		DrawGustEffect(game.GetGustAmount(), game.GetGustDirection());
+		DrawGustEffect(game.GetGustAmount(), game.GetGustDirection());	// Trait_Gust(특성) 한 턴짜리 돌풍 연출
+		if (season == Season_Autumn)
+			DrawAutumnWindEffect(gustEffectPhase, Assets::GetAutumnLeafTexture());	// 가을 스테이지 내내 나오는 낙엽 연출
 		if (season == Season_Winter)
 			DrawSnowEffect(gustEffectPhase);
 
@@ -717,7 +769,9 @@ int main(int, char**)
 
 			if (charTex->valid)
 			{
-				DrawSprite(c->GetBody(), *charTex, c->GetSquashScale());
+				// 충돌 범위는 그대로 두고 화면에 보이는 그림만 조금 더 크게(캐쥬얼한 느낌으로 더 꽉 차 보이도록)
+				const float kCharacterVisualScale = 1.3f;
+				DrawSprite(c->GetBody(), *charTex, c->GetSquashScale(), kCharacterVisualScale);
 				if (showCollisionDebug)
 					DrawBody(c->GetBody());	// 실제 충돌 도형을 그림 위에 겹쳐 그려서 둘이 맞는지 바로 비교 가능
 			}

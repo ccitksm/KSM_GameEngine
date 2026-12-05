@@ -12,6 +12,8 @@ samples/assets/
     normal.png
     autumn.png
     winter.png
+  effects/
+    autumn_leaf.png             가을 스테이지 내내 화면을 가로질러 날리는 낙엽 1장(투명 배경 권장)
   characters/
     <name>1.png                 평소 모습(기본 이미지)
     <name>2.png                 충돌 순간 모습(없으면 평소 모습 유지)
@@ -44,7 +46,9 @@ kirby, ace, punch, chiikawa, lupy, popcat
 
 ## 충돌 도형 맞추는 법(PPT 슬라이드 요구사항)
 
-- 충돌 범위는 이미지에서 자동으로 뽑지 않는다. **항상 원/삼각형/박스를 손으로 몇 개 겹쳐서** 그림의 실루엣에 맞춘다(`Body::AddCircleShape`/`AddBoxShape`/`AddTriangleShape`, 캐릭터당 최대 5개 `Body::kMaxShapes`).
+- 충돌 범위는 이미지에서 자동으로 뽑지 않는다. **항상 원/삼각형/박스를 손으로 몇 개 겹쳐서** 그림의 실루엣에 맞춘다(`Body::AddCircleShape`/`AddBoxShape`/`AddTriangleShape`, 캐릭터당 최대 8개 `Body::kMaxShapes`).
+- 작은 돌기(귀 등)는 그 크기에 맞는 작은 원으로, 둥글지 않고 뾰족한 부위(고양이 귀 등)는 원 대신 삼각형으로 구성할 것 — 아무 데나 큰 원 하나로 뭉뚱그리지 말 것.
+- 불꽃·오라 같은 이펙트는 실제 몸(피부/옷)보다 훨씬 퍼져 있어서 그대로 덮으면 범위가 과하게 커진다. 이런 경우 이펙트는 무시하고 실제 몸 라인만 덮을 것(`ace` 참고).
 - 좌표 측정 기준: 이미지 중심이 로컬 원점(0,0), `scale = 1 / (이미지 높이 / 2)`를 가로세로에 동일하게 적용(원이 찌그러지지 않도록). `local_x = (픽셀x - 가로중심) * scale`, `local_y = (세로중심 - 픽셀y) * scale`(이미지는 위가 y+ 방향이라 y는 뒤집어야 함).
 - 손으로 눈대중하지 말고, 이미지 위에 좌표 격자나 도형 외곽선을 직접 그려서 겹쳐 보며(픽셀 좌표 확인용 스크립트를 쓰거나 게임 내 `G`키 충돌 디버그 와이어프레임으로) 맞춘 뒤 수치를 코드에 반영할 것.
 
@@ -56,7 +60,15 @@ kirby, ace, punch, chiikawa, lupy, popcat
 
 ## 스테이지 계절(PPT 요구사항)
 
-- 계절은 `samples/Game.cpp`의 `kStages[]`에서 스테이지마다 고정 배정된다: `practice`/`basic`=기본, `pillar`=가을, `bridge`=겨울.
-- 가을: 낙하 중인 조각에만 스테이지 내내 약한 좌우 바람이 흔들림(`Trait_Gust` 특성 한 턴짜리 돌풍보다 약함, `Game.cpp`의 `kSeasonWindForce`로 조절).
-- 겨울: 발판 마찰이 낮아져 바닥이 미끄럽고(`Stage.cpp`의 `kWinterPlatformFriction`), 화면에 눈이 계속 내리는 연출이 추가된다(`main.cpp`의 `DrawSnowEffect`).
+- 계절은 `samples/Game.cpp`의 `kStages[]`에서 스테이지마다 고정 배정된다: `practice`/`basic`/`floors`=기본, `pillar`=가을, `bridge`=겨울.
+- 가을: 낙하 중인 조각에만 스테이지 내내 약한 좌우 바람이 흔들리고(`Trait_Gust` 특성 한 턴짜리 돌풍보다 약함, `Game.cpp`의 `kSeasonWindForce`로 조절), 화면에는 `effects/autumn_leaf.png`가 바람에 날리는 연출이 깔린다(`main.cpp`의 `DrawAutumnWindEffect`).
+- 겨울: 발판 마찰이 낮아져 바닥이 미끄럽고(`Stage.cpp`의 `kWinterPlatformFriction`), 화면 맨 위부터 눈이 계속 내리는 연출이 추가된다(`main.cpp`의 `DrawSnowEffect`).
 - 계절을 바꾸고 싶으면(어떤 스테이지가 어떤 계절인지) `kStages[]`의 `Season_Normal`/`Season_Autumn`/`Season_Winter` 값만 바꾸면 된다.
+
+## 스테이지 목록(1~5번 키로 전환)
+
+1. `practice` — 넓은 연습용 바닥
+2. `basic` — 기본 바닥(폭 7)
+3. `pillar` — 좁은 기둥 하나(의도적 고난이도)
+4. `bridge` — 두 개로 나뉜 바닥(다리), 가운데 틈을 넘겨 쌓아야 함
+5. `floors` — 1층(넓은 바닥) + 2층(가운데 떠 있는 좁은 발판) 구조

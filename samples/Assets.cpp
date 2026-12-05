@@ -94,6 +94,9 @@ namespace
 
 	Texture traitIconTex[kCharacterTraitCount];
 	bool traitIconLoaded[kCharacterTraitCount] = { false, false, false, false, false, false, false };
+
+	Texture autumnLeafTex;
+	bool autumnLeafLoaded = false;
 }
 
 namespace Assets
@@ -156,6 +159,16 @@ namespace Assets
 			traitIconLoaded[index] = true;
 		}
 		return traitIconTex[index];
+	}
+
+	const Texture& GetAutumnLeafTexture()
+	{
+		if (!autumnLeafLoaded)
+		{
+			autumnLeafTex = LoadTexture(AssetPath("effects/autumn_leaf.png").c_str());
+			autumnLeafLoaded = true;
+		}
+		return autumnLeafTex;
 	}
 
 	const char* GetDropSoundPath() { return kDropSoundPath.c_str(); }
