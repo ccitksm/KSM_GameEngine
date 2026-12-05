@@ -4,8 +4,8 @@
 * Permission to use, copy, modify, distribute and sell this software
 * and its documentation for any purpose is hereby granted without fee,
 * provided that the above copyright notice appear in all copies.
-* Erin Catto makes no representations about the suitability 
-* of this software for any purpose.  
+* Erin Catto makes no representations about the suitability
+* of this software for any purpose.
 * It is provided "as is" without express or implied warranty.
 */
 
@@ -14,17 +14,51 @@
 
 #include "MathUtils.h"
 
+enum ShapeType
+{
+	Shape_Box,
+	Shape_Circle,
+	Shape_Triangle,
+	Shape_Polygon		// 임의 개수(<=kMaxPolyVerts)의 볼록 다각형, 이미지 실루엣 근사용
+};
+
+// Body 로컬 좌표계(질량중심 원점) 기준 도형
+struct Shape
+{
+	static const int kMaxPolyVerts = 16;
+
+	ShapeType type;
+	Vec2 centroid;					// 도형 자신의 중심, Body 질량중심 기준
+	float radius;					// Circle만 사용
+	int vertexCount;				// Box:4, Triangle:3, Circle:0
+	Vec2 vertices[kMaxPolyVerts];	// CCW
+	Vec2 normals[kMaxPolyVerts];	// vertices[i]->vertices[i+1] 변의 바깥 법선
+};
+
 struct Body
 {
+	static const int kMaxShapes = 5;
+
 	Body();
-	void Set(const Vec2& w, float m);
+
+	void Set(const Vec2& w, float m);			// 사각형
+	void SetCircle(float r, float m);			// 원
+	void SetTriangle(const Vec2& v0, const Vec2& v1, const Vec2& v2, float m);	// 삼각형
+
+	// 순서: BeginCompose -> AddXShape* -> EndCompose
+	void BeginCompose();	// 도형 구성 시작, shapeCount 초기화
+	void AddBoxShape(const Vec2& localPos, float localAngle, const Vec2& dims);	// 사각형 추가
+	void AddCircleShape(const Vec2& localPos, float radius);	// 원 추가
+	void AddTriangleShape(const Vec2& v0, const Vec2& v1, const Vec2& v2);	// 삼각형 추가
+	void AddPolygonShape(const Vec2* verts, int count);	// 임의 볼록다각형 추가(이미지 실루엣 등)
+	void EndCompose(float totalMass);	// 질량중심·관성 합산, mass 확정
 
 	void AddForce(const Vec2& f)
 	{
 		force += f;
 	}
 
-	Vec2 position;
+	Vec2 position;	// 질량중심
 	float rotation;
 
 	Vec2 velocity;
@@ -33,11 +67,14 @@ struct Body
 	Vec2 force;
 	float torque;
 
-	Vec2 width;
+	Vec2 width;	// 바운딩 크기 참고치, 충돌은 shapes[]로 함
 
 	float friction;
 	float mass, invMass;
 	float I, invI;
+
+	int shapeCount;
+	Shape shapes[kMaxShapes];
 };
 
 #endif

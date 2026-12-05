@@ -2,6 +2,10 @@ cmake_minimum_required(VERSION 3.8)
 
 project(box2d-lite LANGUAGES CXX)
 
+if (MSVC)
+	add_compile_options(/utf-8)
+endif()
+
 add_subdirectory(src)
 
 option(BOX2D_BUILD_SAMPLES "Build the box2d-lite sample program" ON)

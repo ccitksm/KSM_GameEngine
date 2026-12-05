@@ -43,7 +43,7 @@ void World::Clear()
 
 void World::BroadPhase()
 {
-	// O(n^2) broad-phase
+	// O(n^2) broad-phase, Arbiter는 바디 쌍이 아니라 도형 쌍 단위
 	for (int i = 0; i < (int)bodies.size(); ++i)
 	{
 		Body* bi = bodies[i];
@@ -55,24 +55,30 @@ void World::BroadPhase()
 			if (bi->invMass == 0.0f && bj->invMass == 0.0f)
 				continue;
 
-			Arbiter newArb(bi, bj);
-			ArbiterKey key(bi, bj);
+			for (int si = 0; si < bi->shapeCount; ++si)
+			{
+				for (int sj = 0; sj < bj->shapeCount; ++sj)
+				{
+					Arbiter newArb(bi, si, bj, sj);
+					ArbiterKey key(bi, si, bj, sj);
 
-			if (newArb.numContacts > 0)
-			{
-				ArbIter iter = arbiters.find(key);
-				if (iter == arbiters.end())
-				{
-					arbiters.insert(ArbPair(key, newArb));
+					if (newArb.numContacts > 0)
+					{
+						ArbIter iter = arbiters.find(key);
+						if (iter == arbiters.end())
+						{
+							arbiters.insert(ArbPair(key, newArb));
+						}
+						else
+						{
+							iter->second.Update(newArb.contacts, newArb.numContacts);
+						}
+					}
+					else
+					{
+						arbiters.erase(key);
+					}
 				}
-				else
-				{
-					iter->second.Update(newArb.contacts, newArb.numContacts);
-				}
-			}
-			else
-			{
-				arbiters.erase(key);
 			}
 		}
 	}

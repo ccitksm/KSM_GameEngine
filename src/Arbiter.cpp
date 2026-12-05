@@ -13,20 +13,20 @@
 #include "box2d-lite/Body.h"
 #include "box2d-lite/World.h"
 
-Arbiter::Arbiter(Body* b1, Body* b2)
+Arbiter::Arbiter(Body* b1, int s1, Body* b2, int s2)
 {
 	if (b1 < b2)
 	{
-		body1 = b1;
-		body2 = b2;
+		body1 = b1; shape1 = s1;
+		body2 = b2; shape2 = s2;
 	}
 	else
 	{
-		body1 = b2;
-		body2 = b1;
+		body1 = b2; shape1 = s2;
+		body2 = b1; shape2 = s1;
 	}
 
-	numContacts = Collide(contacts, body1, body2);
+	numContacts = Collide(contacts, body1, shape1, body2, shape2);
 
 	friction = sqrtf(body1->friction * body2->friction);
 }
