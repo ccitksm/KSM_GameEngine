@@ -33,6 +33,7 @@ static void ResetDynamics(Body* b)
 	b->force.Set(0.0f, 0.0f);
 	b->torque = 0.0f;
 	b->friction = 0.2f;
+	b->gravityScale = 1.0f;
 }
 
 Body::Body()

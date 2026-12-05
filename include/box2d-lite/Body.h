@@ -69,6 +69,8 @@ struct Body
 
 	Vec2 width;	// 바운딩 크기 참고치, 충돌은 shapes[]로 함
 
+	float gravityScale;	// 이 바디가 받는 중력의 배율(기본 1.0) - 캐릭터별로 낙하감을 다르게 주는 용도
+
 	float friction;
 	float mass, invMass;
 	float I, invI;

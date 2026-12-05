@@ -1,133 +1,188 @@
 #include "Character.h"
 
-#include <vector>
-
 #include "box2d-lite/World.h"
-#include "Image.h"
-#include "CollisionFit.h"
-#include "Assets.h"
 
 namespace
 {
-	const float kSpriteTargetHeight = 1.3f;		// 이미지 기반 충돌체의 목표 세로 크기(절차적 도형과 비슷한 스케일)
-	const int kAlphaThreshold = 16;				// 이 값 이상 알파면 "불투명"으로 간주
-
 	const float kImpactVelocityThreshold = 0.8f;	// 이 이상으로 떨어지고 있어야 "착지 충격" 후보
 	const float kImpactDeltaThreshold = 0.5f;		// 한 프레임 사이 속도가 이만큼 급변해야 충돌로 간주
 	const float kImpactReferenceSpeed = 6.0f;		// 이 속도로 떨어지면 impactStrength=1(최대)
 	const float kSquashDuration = 0.35f;			// 통통 튕기는 연출 지속 시간
 	const float kSquashStrength = 0.35f;			// 스쿼시 최대 변형량(비율)
 
-	// CharacterKind별로 이미지에서 뽑은 볼록껍질을 한 번만 계산해 재사용
-	struct SpriteHullCache
+	// 충돌 사운드 최소 지속시간: 짧게 스쳐도 최소 이만큼은 나오고, 접촉이 계속되면 그만큼 더 길게 유지됨
+	const float kSoundBaselineDuration = 3.0f;
+
+	// 급강하 낙하 속도: 자연 낙하 시 탑 근처 도달 속도가 대략 5 전후라서, 그보다 확실히 빠르되
+	// 탑을 통째로 날려버리지 않을 정도로 제한(너무 세면 이 특성이 뜨는 순간 사실상 패배 확정이 됨)
+	const float kRapidDescentSpeed = 8.0f;
+	const float kHeavyInvMassScale = 0.2f;			// 중량화: invMass·invI를 이 비율로 줄여서 충격에 둔감하게 만듦
+
+	// 커비만 다른 캐릭터보다 느리게 낙하하도록 gravityScale로 둔화(나머지는 기본 1.0 그대로 World의 기본 중력을 받음)
+	const float kKirbyGravityScale = 0.63f;
+
+	// 기준 단위: 캐릭터 폭 1.0 ~ 2.0, 도형은 전부 원/삼각형/박스 조합(PPT 방식) - 이미지는 렌더링에만 쓰고
+	// 충돌 도형은 항상 이렇게 손으로 맞춘 원/삼각형/박스 몇 개를 겹쳐서 구성한다(이미지에서 자동 추출 안 함).
+	// 좌표는 전부 DrawShapes.ps1류 스크립트로 이미지에 격자/도형을 직접 그려보며 픽셀 단위로 측정한 값이다.
+	// 변환: scale=1/(이미지높이/2), local_x=(px-가로중심)*scale, local_y=(세로중심-py)*scale (이미지는 위가 y+)
+
+	// 커비: kirby1.png(493x459, 중심 246.5,229.5, scale=1/229.5)
+	// 몸통 원 1개 + 양쪽 귀 돌기 2개 + 아래 발 돌기 2개 = 원 5개 조합
+	void BuildKirby(Body* b)
 	{
-		SpriteHullCache() : attempted(false), valid(false) {}
-		bool attempted;
-		bool valid;
-		std::vector<Vec2> verts;
+		b->BeginCompose();
+		b->AddCircleShape(Vec2( 0.0f,   0.0f), 0.93f);		// 몸통
+		b->AddCircleShape(Vec2(-0.90f,  0.30f), 0.24f);	// 왼쪽 귀
+		b->AddCircleShape(Vec2( 0.93f,  0.18f), 0.20f);	// 오른쪽 귀
+		b->AddCircleShape(Vec2(-0.55f, -0.95f), 0.14f);	// 왼쪽 발
+		b->AddCircleShape(Vec2( 0.55f, -0.95f), 0.14f);	// 오른쪽 발
+	}
+
+	// 에이스: ACE1.png(382x362, 중심 191,181, scale=1/181)
+	// kMaxShapes(5) 전부 사용: 머리/몸통/치켜든 팔/뻗은 팔(팔꿈치~손)/다리 로 구성
+	void BuildAce(Body* b)
+	{
+		b->BeginCompose();
+		b->AddCircleShape(Vec2( 0.669f,  0.420f), 0.453f);					// 머리(머리카락 포함)
+		b->AddBoxShape(Vec2( 0.077f, -0.215f), 0.0f,  Vec2(1.050f, 0.994f));	// 몸통(가슴~벨트)
+		b->AddCircleShape(Vec2(-0.547f,  0.215f), 0.442f);						// 위로 치켜든 팔(불길 포함)
+		b->AddCircleShape(Vec2( 0.829f, -0.475f), 0.359f);						// 앞으로 뻗은 팔(팔꿈치~손)
+		b->AddBoxShape(Vec2(-0.365f, -0.740f), 0.335f, Vec2(1.345f, 0.442f));	// 다리(대각선으로 뻗음)
+	}
+
+	// 펀치: Punch1.png(230x172)는 배경까지 포함한 통짜 이미지라 박스 하나로 이미지 전체를 그대로 덮는다
+	void BuildPunch(Body* b)
+	{
+		b->BeginCompose();
+		b->AddBoxShape(Vec2(0.0f, 0.0f), 0.0f, Vec2(2.674f, 2.0f));
+	}
+
+	// 치이카와: chiikawa.png(738x414) 한 장에 코요한 캐릭터 3명이 붙어있지만 쪼개지 않고
+	// 하나의 큰 캐릭터로 취급 - 좌/우 둥근 원 2개 + 가운데를 잇는 박스로 전체 실루엣만 덮는다(중심 369,207, scale=1/207)
+	void BuildChiikawa(Body* b)
+	{
+		b->BeginCompose();
+		b->AddCircleShape(Vec2(-0.550f, -0.256f), 1.014f);					// 왼쪽+가운데 캐릭터
+		b->AddCircleShape(Vec2( 1.116f, -0.256f), 1.014f);					// 오른쪽(토끼) 캐릭터
+		b->AddBoxShape(Vec2( 0.0f,  0.275f), 0.0f, Vec2(3.141f, 0.676f));	// 머리 위쪽(리본·귀) 잇는 부분
+	}
+
+	// 루피(카피바라 인형): Lupy1.png(333x430, 중심 166.5,215, scale=1/215)
+	void BuildLupy(Body* b)
+	{
+		b->BeginCompose();
+		b->AddCircleShape(Vec2( 0.016f,  0.326f), 0.488f);	// 머리
+		b->AddCircleShape(Vec2(-0.007f, -0.535f), 0.465f);	// 몸통(배)
+		b->AddCircleShape(Vec2(-0.426f,  0.465f), 0.116f);	// 왼쪽 귀
+		b->AddCircleShape(Vec2( 0.412f,  0.488f), 0.116f);	// 오른쪽 귀
+		b->AddCircleShape(Vec2( 0.598f, -0.256f), 0.163f);	// 오른쪽 팔/꼬리 돌기
+	}
+
+	// 팝캣(고양이 밈): popcat1.png(256x302, 중심 128,151, scale=1/151)
+	void BuildPopcat(Body* b)
+	{
+		b->BeginCompose();
+		b->AddCircleShape(Vec2( 0.013f,  0.205f), 0.563f);					// 머리
+		b->AddCircleShape(Vec2(-0.517f,  0.636f), 0.298f);					// 왼쪽 귀
+		b->AddCircleShape(Vec2( 0.444f,  0.735f), 0.265f);					// 오른쪽 귀
+		b->AddBoxShape(Vec2( 0.013f, -0.689f), 0.0f, Vec2(1.258f, 0.662f));	// 가슴/어깨
+	}
+
+	const float kDefaultGravityScale = 1.0f;
+
+	struct CharacterDef
+	{
+		const char* name;			// 파일명 접두사(characters/<name>1.png, <name>2.png, sounds/<name>.wav)
+		float gravityScale;			// Body::gravityScale에 들어갈 낙하감 배율
+		void (*buildShape)(Body*);	// 원/삼각형/박스 손조합으로 충돌 도형 구성
 	};
 
-	SpriteHullCache g_hullCache[kCharacterKindCount];
-
-	// assets/characters/*.png가 있으면 알파 실루엣으로 충돌 도형을 만들고, 없으면 false를 돌려줘서 절차적 도형으로 폴백시킨다
-	bool TryBuildFromSprite(Body* b, CharacterKind kind)
+	// 캐릭터 추가 = 여기 한 줄 + 위에 Build함수 하나. kCharacterNames(Assets.cpp)는 이제 안 쓰고 여기 name을 그대로 참조한다.
+	const CharacterDef kCharacters[] =
 	{
-		int index = (int)kind;
-		SpriteHullCache& cache = g_hullCache[index];
+		{ "kirby",    kKirbyGravityScale, BuildKirby },
+		{ "ace",      kDefaultGravityScale, BuildAce },
+		{ "punch",    kDefaultGravityScale, BuildPunch },
+		{ "chiikawa", kDefaultGravityScale, BuildChiikawa },
+		{ "lupy",     kDefaultGravityScale, BuildLupy },
+		{ "popcat",   kDefaultGravityScale, BuildPopcat },
+	};
+	const int kCharacterCount = sizeof(kCharacters) / sizeof(kCharacters[0]);
+}
 
-		if (!cache.attempted)
-		{
-			cache.attempted = true;
-			cache.valid = false;
+int GetCharacterKindCount()
+{
+	return kCharacterCount;
+}
 
-			ImageData img;
-			if (LoadImageRGBA(Assets::GetCharacterImagePath(kind), img))
-			{
-				Vec2 worldSize;
-				if (BuildConvexHullFromAlpha(img, kAlphaThreshold, Shape::kMaxPolyVerts, kSpriteTargetHeight, cache.verts, worldSize))
-					cache.valid = true;
+const char* GetCharacterKindName(CharacterKind kind)
+{
+	return kCharacters[kind].name;
+}
 
-				FreeImage(img);
-			}
-		}
-
-		if (!cache.valid)
-			return false;
-
-		b->BeginCompose();
-		b->AddPolygonShape(&cache.verts[0], (int)cache.verts.size());
-		return true;
+const char* GetTraitName(CharacterTrait trait)
+{
+	switch (trait)
+	{
+	case Trait_RapidDescent:	return "RapidDescent";
+	case Trait_RotationLock:	return "RotationLock";
+	case Trait_Solidify:		return "Solidify";
+	case Trait_Gust:			return "Gust";
+	case Trait_Fog:				return "Fog";
+	case Trait_Heavy:			return "Heavy";
+	default:					return "None";
 	}
+}
 
-	// 기준 단위: 캐릭터 폭 1.0, 높이 약 1.3
-
-	// 네모 몸통 + 둥근 머리
-	void BuildRound(Body* b)
+const char* GetTraitDescription(CharacterTrait trait)
+{
+	switch (trait)
 	{
-		b->BeginCompose();
-		b->AddBoxShape(Vec2(0.0f, 0.0f), 0.0f, Vec2(1.0f, 0.8f));
-		b->AddCircleShape(Vec2(0.0f, 0.65f), 0.3f);
-	}
-
-	// 네모 몸통 + 뾰족한 머리
-	void BuildTriangleHead(Body* b)
-	{
-		b->BeginCompose();
-		b->AddBoxShape(Vec2(0.0f, 0.0f), 0.0f, Vec2(1.0f, 0.8f));
-
-		// 머리: 밑변 0.6, 높이 0.5, 중심 y=0.75인 이등변삼각형
-		b->AddTriangleShape(
-			Vec2( 0.3f, 0.5833f),	// 밑변 오른쪽
-			Vec2( 0.0f, 1.0833f),	// 꼭짓점
-			Vec2(-0.3f, 0.5833f));	// 밑변 왼쪽
-	}
-
-	// 네모 몸통 + 양쪽에 작은 원
-	void BuildBlocky(Body* b)
-	{
-		b->BeginCompose();
-		b->AddBoxShape(Vec2(0.0f, 0.0f), 0.0f, Vec2(1.0f, 0.9f));
-		b->AddCircleShape(Vec2(-0.35f, 0.55f), 0.15f);
-		b->AddCircleShape(Vec2( 0.35f, 0.55f), 0.15f);
+	case Trait_RapidDescent:	return "급강하: 낙하 속도를 크게 올려 곧장 떨어뜨림";
+	case Trait_RotationLock:	return "회전 고정: 낙하 중 회전을 막아 자세를 유지";
+	case Trait_Solidify:		return "굳히기: 배치 시 밀접한 블록들과 연결";
+	case Trait_Gust:			return "돌풍: 탑 전체에 잠깐 옆바람을 준다";
+	case Trait_Fog:				return "안개: 탑이 잘 보이지 않게 방해";
+	case Trait_Heavy:			return "중량화: 충격 변화를 거의 받지 않음";
+	default:					return "";
 	}
 }
 
 Character::Character()
 	: body(NULL)
 	, phase(CharacterPhase_Aiming)
-	, kind(CharacterKind_Round)
+	, kind(0)
+	, trait(Trait_None)
 	, prevVelY(0.0f)
 	, justImpacted(false)
 	, impactStrength(0.0f)
 	, squashActive(false)
 	, squashElapsed(0.0f)
+	, soundActive(false)
+	, soundElapsed(0.0f)
+	, justStoppedSound(false)
 {
 }
 
-void Character::BeginAim(Body* bodySlot, CharacterKind newKind, const Vec2& aimPosition, float mass)
+void Character::BeginAim(Body* bodySlot, CharacterKind newKind, CharacterTrait newTrait, const Vec2& aimPosition, float mass)
 {
 	body = bodySlot;
 	kind = newKind;
+	trait = newTrait;
 
-	if (!TryBuildFromSprite(body, kind))
+	// 충돌 도형은 항상 원/삼각형/박스 손조합(PPT 방식) - 이미지가 있어도 충돌 모양엔 안 쓰고 렌더링에만 씀
+	kCharacters[kind].buildShape(body);
+	body->EndCompose(mass);
+
+	// 중량화(성질): 항상 적용, 선택지가 아니라 이 캐릭터 고유의 성질
+	if (trait == Trait_Heavy)
 	{
-		switch (kind)
-		{
-		case CharacterKind_TriangleHead:
-			BuildTriangleHead(body);
-			break;
-
-		case CharacterKind_Blocky:
-			BuildBlocky(body);
-			break;
-
-		default:
-			BuildRound(body);
-			break;
-		}
+		body->invMass *= kHeavyInvMassScale;
+		body->invI *= kHeavyInvMassScale;
 	}
 
-	body->EndCompose(mass);
+	// 캐릭터 종류별 낙하감 차이(등록표의 gravityScale 그대로 적용, 커비만 느리게 설정돼있음)
+	body->gravityScale = kCharacters[kind].gravityScale;
 
 	body->position = aimPosition;
 	body->rotation = 0.0f;
@@ -139,6 +194,9 @@ void Character::BeginAim(Body* bodySlot, CharacterKind newKind, const Vec2& aimP
 	impactStrength = 0.0f;
 	squashActive = false;
 	squashElapsed = 0.0f;
+	soundActive = false;
+	soundElapsed = 0.0f;
+	justStoppedSound = false;
 }
 
 void Character::MoveHorizontal(float dx, float minX, float maxX)
@@ -162,6 +220,13 @@ void Character::Release(World& world)
 	if (phase != CharacterPhase_Aiming)
 		return;
 
+	// 급강하: 이 특성을 뽑은 캐릭터는 드롭하는 순간 항상 적용(플레이어가 켜고 끄는 게 아님)
+	if (trait == Trait_RapidDescent)
+	{
+		body->velocity.Set(0.0f, -kRapidDescentSpeed);
+		body->angularVelocity = 0.0f;
+	}
+
 	world.Add(body);
 	phase = CharacterPhase_Falling;
 }
@@ -176,22 +241,41 @@ bool Character::IsFallen(float killY) const
 	return body->position.y < killY;
 }
 
-void Character::PostStep(float dt)
+void Character::BeginFrame()
 {
 	justImpacted = false;
+	justStoppedSound = false;
+}
 
+void Character::TriggerImpact(float strength)
+{
+	// 이번 프레임에 이미 다른 충돌이 잡혀있었으면 더 센 쪽을 유지, 처음이면 그냥 이 값으로 시작
+	impactStrength = justImpacted ? Max(impactStrength, strength) : strength;
+	justImpacted = true;
+
+	squashActive = true;
+	squashElapsed = 0.0f;
+
+	soundActive = true;
+	soundElapsed = 0.0f;
+}
+
+void Character::PostStep(float dt)
+{
 	if (phase == CharacterPhase_Falling)
 	{
+		// 회전 고정: 이 특성을 뽑은 캐릭터는 낙하 내내 자동으로 자세 유지(플레이어가 켜고 끄는 게 아님)
+		if (trait == Trait_RotationLock)
+		{
+			body->angularVelocity = 0.0f;
+			body->torque = 0.0f;
+		}
+
 		float vy = body->velocity.y;
 
-		// 직전엔 충분히 빠르게 떨어지고 있었는데 이번 프레임에 속도가 급격히 줄었다 = 뭔가에 부딪힘
+		// 직전엔 충분히 빠르게 떨어지고 있었는데 이번 프레임에 속도가 급격히 줄었다 = 뭔가에 부딪힘(바닥이든 다른 캐릭터든)
 		if (prevVelY < -kImpactVelocityThreshold && (vy - prevVelY) > kImpactDeltaThreshold)
-		{
-			justImpacted = true;
-			impactStrength = Clamp(-prevVelY / kImpactReferenceSpeed, 0.0f, 1.0f);
-			squashActive = true;
-			squashElapsed = 0.0f;
-		}
+			TriggerImpact(Clamp(-prevVelY / kImpactReferenceSpeed, 0.0f, 1.0f));
 
 		prevVelY = vy;
 	}
@@ -201,6 +285,18 @@ void Character::PostStep(float dt)
 		squashElapsed += dt;
 		if (squashElapsed >= kSquashDuration)
 			squashActive = false;
+	}
+
+	// 사운드는 충돌 시작부터 딱 kSoundBaselineDuration(3초)만 재생하고 끊는다.
+	// (접촉 지속 여부로 늘렸더니, 탑에 쌓여서 영구히 접촉 중인 캐릭터는 사운드가 끝없이 재생되는 문제가 있었음)
+	if (soundActive)
+	{
+		soundElapsed += dt;
+		if (soundElapsed >= kSoundBaselineDuration)
+		{
+			soundActive = false;
+			justStoppedSound = true;
+		}
 	}
 }
 

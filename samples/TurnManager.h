@@ -23,6 +23,7 @@ public:
 
 	TurnState GetState() const { return state; }
 	bool IsTurnOver() const { return state != TurnState_Falling; }
+	Character* GetCurrent() const { return current; }	// 이번 턴에 드롭된 캐릭터(굳히기 특성 처리 등에 사용)
 
 private:
 	bool IsWorldSettled(World& world) const;	// 모든 동적 바디(발판 제외)가 저속인지

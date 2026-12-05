@@ -1,32 +1,62 @@
 # 에셋 넣는 법
 
-아래 경로에 정해진 파일명으로 넣기만 하면 코드 수정 없이 바로 적용된다. 파일이 없으면 지금처럼 와이어프레임/무음으로 조용히 폴백된다.
+아래 경로에 정해진 파일명으로 넣기만 하면 코드 수정 없이 바로 적용된다. 파일이 없으면 와이어프레임/무음으로 조용히 폴백된다.
 
 ```
 samples/assets/
-  background.png              배경 이미지 (1장, 넉넉히 큰 사이즈 권장)
-  platform.png                 발판 텍스처
+  backgrounds/
+    normal.png                 기본(practice/basic 스테이지)
+    autumn.png                 가을(pillar 스테이지, 돌풍)
+    winter.png                 겨울(bridge 스테이지, 미끄러운 바닥+눈)
+  platforms/
+    normal.png
+    autumn.png
+    winter.png
   characters/
-    round.png                  CharacterKind_Round
-    triangle_head.png          CharacterKind_TriangleHead
-    blocky.png                 CharacterKind_Blocky
+    <name>1.png                 평소 모습(기본 이미지)
+    <name>2.png                 충돌 순간 모습(없으면 평소 모습 유지)
   sounds/
     drop.wav                   드롭하는 순간
-    land.wav                   턴이 조용히 정착될 때
     gameover.wav                게임오버 순간
+    <name>.wav                   그 캐릭터가 땅·다른 캐릭터와 부딪혔을 때(3초 재생 후 끊김)
+  traits/
+    rapid_descent.png           급강하 아이콘
+    rotation_lock.png            회전 고정 아이콘
+    solidify.png                 굳히기 아이콘
+    gust.png                     돌풍 아이콘
+    fog.png                      안개 아이콘
+    heavy.png                    중량화 아이콘
 ```
 
-## 캐릭터 이미지 관련 주의사항
+`<name>`은 `samples/Character.cpp`의 `kCharacters` 등록표에 있는 이름과 정확히 일치해야 한다(대소문자 포함). 현재 등록된 이름:
 
-- **투명 배경 PNG**(알파 채널 필수). 알파값으로 충돌 범위를 자동으로 뽑는다.
-- 캐릭터 둘레에 여백 없이 **타이트하게 크롭**해서 넣을 것 — 이미지 전체 바운딩박스가 그대로 스프라이트 크기가 된다.
-- 충돌 모양은 알파 실루엣의 **볼록 껍질(convex hull)** 로 근사한다. 즉 오목하게 들어간 부분(팔 벌린 사이, 다리 사이 등)은 무시되고 볼록하게 채워진다. 전체적으로 둥글둥글한 실루엣일수록 실제 모양과 거의 일치하고, 손발이 몸통에서 많이 떨어져 나온 모양일수록 충돌 범위가 그림보다 좀 더 넓게 잡힌다.
-- 해상도는 특별히 제한 없음(내부적으로 세로 1.3유닛에 맞춰 스케일).
+```
+kirby, ace, punch, chiikawa, lupy, popcat
+```
+
+## 새 캐릭터를 추가하는 법
+
+1. `characters/<name>1.png`, `characters/<name>2.png`, `sounds/<name>.wav`를 위 규칙대로 넣는다.
+2. `samples/Character.cpp`에 `Build<Name>(Body* b)` 함수를 추가해서 원/삼각형/박스를 손으로 조합해 충돌 범위를 그림과 맞춘다(아래 "충돌 도형 맞추는 법" 참고).
+3. `kCharacters[]` 배열에 `{ "<name>", 1.0f, Build<Name> }` 한 줄을 추가한다.
+
+그 외 코드(가방/대기열, 아이콘, 사운드 경로 등)는 전부 이 등록표 기준으로 자동 동작하므로 따로 고칠 필요가 없다.
+
+## 충돌 도형 맞추는 법(PPT 슬라이드 요구사항)
+
+- 충돌 범위는 이미지에서 자동으로 뽑지 않는다. **항상 원/삼각형/박스를 손으로 몇 개 겹쳐서** 그림의 실루엣에 맞춘다(`Body::AddCircleShape`/`AddBoxShape`/`AddTriangleShape`, 캐릭터당 최대 5개 `Body::kMaxShapes`).
+- 좌표 측정 기준: 이미지 중심이 로컬 원점(0,0), `scale = 1 / (이미지 높이 / 2)`를 가로세로에 동일하게 적용(원이 찌그러지지 않도록). `local_x = (픽셀x - 가로중심) * scale`, `local_y = (세로중심 - 픽셀y) * scale`(이미지는 위가 y+ 방향이라 y는 뒤집어야 함).
+- 손으로 눈대중하지 말고, 이미지 위에 좌표 격자나 도형 외곽선을 직접 그려서 겹쳐 보며(픽셀 좌표 확인용 스크립트를 쓰거나 게임 내 `G`키 충돌 디버그 와이어프레임으로) 맞춘 뒤 수치를 코드에 반영할 것.
 
 ## 사운드 관련 주의사항
 
-- **WAV만 지원**(Windows `PlaySound` 기반이라 mp3/ogg 불가).
+- **WAV만 지원**(Windows `PlaySound` 기반이라 mp3/ogg/m4a 불가 — ffmpeg 등으로 변환 필요).
+- `<name>.wav`는 그 캐릭터가 **일정 속도 이상으로 떨어지다가 급격히 멈출 때**(=부딪힐 때) 재생되고, 충돌 지속 여부와 상관없이 항상 고정 3초(`Character.cpp`의 `kSoundBaselineDuration`) 후 끊긴다.
+- `lupy`처럼 전용 사운드가 없는 캐릭터는 의도적으로 무음(폴백) — 파일이 없다고 버그는 아님.
 
-## 캐릭터 애셋이 없을 때
+## 스테이지 계절(PPT 요구사항)
 
-파일이 없는 `CharacterKind`는 `Character.cpp`의 절차적 도형(박스+원/박스+삼각형 등)으로 자동 대체된다.
+- 계절은 `samples/Game.cpp`의 `kStages[]`에서 스테이지마다 고정 배정된다: `practice`/`basic`=기본, `pillar`=가을, `bridge`=겨울.
+- 가을: 낙하 중인 조각에만 스테이지 내내 약한 좌우 바람이 흔들림(`Trait_Gust` 특성 한 턴짜리 돌풍보다 약함, `Game.cpp`의 `kSeasonWindForce`로 조절).
+- 겨울: 발판 마찰이 낮아져 바닥이 미끄럽고(`Stage.cpp`의 `kWinterPlatformFriction`), 화면에 눈이 계속 내리는 연출이 추가된다(`main.cpp`의 `DrawSnowEffect`).
+- 계절을 바꾸고 싶으면(어떤 스테이지가 어떤 계절인지) `kStages[]`의 `Season_Normal`/`Season_Autumn`/`Season_Winter` 값만 바꾸면 된다.

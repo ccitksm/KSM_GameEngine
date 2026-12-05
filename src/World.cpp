@@ -99,7 +99,7 @@ void World::Step(float dt)
 		if (b->invMass == 0.0f)
 			continue;
 
-		b->velocity += dt * (gravity + b->invMass * b->force);
+		b->velocity += dt * (b->gravityScale * gravity + b->invMass * b->force);
 		b->angularVelocity += dt * b->invI * b->torque;
 	}
 
