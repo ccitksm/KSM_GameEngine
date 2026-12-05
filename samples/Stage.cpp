@@ -5,8 +5,9 @@
 
 namespace
 {
+	// 겨울이라고 항상 미끄러운 게 아니라 "눈 오는 상태"일 때만 미끄럽게(Game::Update에서 매 프레임 덮어씀) -
+	// 여기서는 항상 기본 마찰로 깔고, 실제 겨울 미끄럼 전환은 Game.cpp의 kWinterPlatformFriction 참고.
 	const float kNormalPlatformFriction = 0.3f;
-	const float kWinterPlatformFriction = 0.08f;	// 겨울: 바닥만 미끄럽게(캐릭터 쪽 마찰은 그대로 둠)
 }
 
 Stage::Stage()
@@ -24,8 +25,6 @@ void Stage::Load(const StageDef& def, World& world, Body* platformBodySlots)
 	platformCount = def.platformCount;
 	season = def.season;
 
-	float platformFriction = (season == Season_Winter) ? kWinterPlatformFriction : kNormalPlatformFriction;
-
 	float lowestTop = FLT_MAX;
 	float leftmost = FLT_MAX;
 	float rightmost = -FLT_MAX;
@@ -38,7 +37,7 @@ void Stage::Load(const StageDef& def, World& world, Body* platformBodySlots)
 		body->Set(Vec2(p.w, p.h), FLT_MAX);
 		body->position.Set(p.x, p.y);
 		body->rotation = p.angle;
-		body->friction = platformFriction;
+		body->friction = kNormalPlatformFriction;
 		world.Add(body);
 
 		float top = p.y + 0.5f * p.h;

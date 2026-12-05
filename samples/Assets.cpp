@@ -47,7 +47,8 @@ namespace
 		AssetPath("traits/solidify.png"),
 		AssetPath("traits/gust.png"),
 		AssetPath("traits/fog.png"),
-		AssetPath("traits/heavy.png")
+		AssetPath("traits/heavy.png"),
+		AssetPath("traits/snow.png")
 	};
 
 	const int kSeasonCount = 3;	// Season_Normal, Season_Autumn, Season_Winter(Stage.h)
@@ -93,7 +94,7 @@ namespace
 	}
 
 	Texture traitIconTex[kCharacterTraitCount];
-	bool traitIconLoaded[kCharacterTraitCount] = { false, false, false, false, false, false, false };
+	bool traitIconLoaded[kCharacterTraitCount] = { false, false, false, false, false, false, false, false };
 
 	Texture autumnLeafTex;
 	bool autumnLeafLoaded = false;

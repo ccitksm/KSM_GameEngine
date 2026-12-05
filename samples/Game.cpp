@@ -4,18 +4,20 @@
 
 namespace
 {
-	const PlatformDef kPracticePlatforms[] = { { 0.0f, 0.0f, 12.0f, 1.0f, 0.0f } };
-	const PlatformDef kBasicPlatforms[]    = { { 0.0f, 0.0f,  7.0f, 1.0f, 0.0f } };	// 기본 바닥을 더 넓게
-	const PlatformDef kPillarPlatforms[]   = { { 0.0f, 0.0f,  2.0f, 1.0f, 0.0f } };	// 의도적으로 좁은 난이도 스테이지라 그대로 둠
-	const PlatformDef kBridgePlatforms[]   =	// 두 개로 나뉜 바닥(다리) - 각 조각을 더 넓게
+	// 전체적으로 더 크게 키워달라는 피드백으로 모든 스테이지 발판을 한 단계씩 확대(pillar는 의도적 고난이도라 비율만 유지)
+	const PlatformDef kPracticePlatforms[] = { { 0.0f, 0.0f, 16.0f, 1.0f, 0.0f } };
+	const PlatformDef kBasicPlatforms[]    = { { 0.0f, 0.0f,  9.0f, 1.0f, 0.0f } };
+	const PlatformDef kPillarPlatforms[]   = { { 0.0f, 0.0f,  2.6f, 1.0f, 0.0f } };	// 의도적으로 좁은 난이도 스테이지라 비율만 유지
+	const PlatformDef kBridgePlatforms[]   =	// 두 개로 나뉜 바닥(다리) - 틈 폭은 그대로 두고 각 조각만 더 넓게
 	{
-		{ -2.5f, 0.0f, 3.5f, 1.0f, 0.0f },
-		{  2.5f, 0.0f, 3.5f, 1.0f, 0.0f },
+		{ -3.0f, 0.0f, 4.5f, 1.0f, 0.0f },
+		{  3.0f, 0.0f, 4.5f, 1.0f, 0.0f },
 	};
-	const PlatformDef kFloorsPlatforms[]   =	// 1층(넓은 바닥) + 2층(가운데를 덮는 좁은 턱) 구조
+	const PlatformDef kFloorsPlatforms[]   =	// 1층(넓은 바닥) + 2층(가운데로 모이는 V자 경사 두 짝) 구조
 	{
-		{ 0.0f, 0.0f,  10.0f, 1.0f, 0.0f },	// 1층: 전체 폭을 덮는 넓은 바닥
-		{ 0.0f, 4.0f,   5.0f, 1.0f, 0.0f },	// 2층: 가운데에 떠 있는 좁은 발판, 양쪽은 그 아래 1층이 그대로 보임
+		{ 0.0f,  0.0f, 13.0f, 1.0f,  0.0f },	// 1층: 전체 폭을 덮는 넓은 바닥
+		{ -2.2f, 4.3f,  5.5f, 1.0f, -0.3f },	// 2층 왼쪽 경사(가운데로 내려가는 V자 왼팔)
+		{  2.2f, 4.3f,  5.5f, 1.0f,  0.3f },	// 2층 오른쪽 경사(가운데로 내려가는 V자 오른팔, 왼팔과 가운데서 겹쳐 틈이 없음)
 	};
 
 	// 스테이지마다 계절 고정 배정(PPT 요구사항): 기본 두 스테이지는 normal, 뒤로 갈수록 계절 효과 추가
@@ -25,7 +27,7 @@ namespace
 		{ "basic",    kBasicPlatforms,    1, Season_Normal },
 		{ "pillar",   kPillarPlatforms,   1, Season_Autumn },
 		{ "bridge",   kBridgePlatforms,   2, Season_Winter },
-		{ "floors",   kFloorsPlatforms,   2, Season_Normal },
+		{ "floors",   kFloorsPlatforms,   3, Season_Normal },
 	};
 	const int kStageCount = sizeof(kStages) / sizeof(kStages[0]);
 
@@ -49,6 +51,12 @@ namespace
 	const float kSeasonWindForce = 0.8f;
 	const float kSeasonWindFrequency = 1.6f;	// 흔들리는 빠르기(초당 위상 배수)
 
+	// 겨울눈(간섭 특성): Gust/Fog처럼 이 특성을 뽑은 캐릭터를 드롭하는 순간부터 잠깐 "눈 오는 상태"가 켜짐
+	// (스테이지 계절과 무관 - 겨울 스테이지라고 항상 오는 게 아니라 특성이 터졌을 때만). 켜져 있는 동안만 바닥이 미끄럽다.
+	const float kDefaultPlatformFriction = 0.3f;	// Stage.cpp의 kNormalPlatformFriction과 동일한 평소 바닥 마찰
+	const float kWinterPlatformFriction = 0.08f;	// 눈 오는 동안만 적용되는 미끄러운 바닥 마찰
+	const float kSnowDuration = 5.0f;	// 눈이 오는 지속 시간
+
 	// 가만히 있던 캐릭터가 다른 캐릭터에 맞았을 때 감지용(누적 법선 임펄스 기준, PPT 슬라이드18 방식)
 	const float kCrossImpactImpulseThreshold = 0.3f;	// 이 미만은 그냥 얹혀있는 정도로 보고 무시
 	const float kCrossImpactReferenceImpulse = 5.0f;	// 이 정도 임펄스면 충격 세기 1.0(최대)
@@ -65,7 +73,7 @@ namespace
 }
 
 Game::Game()
-	: world(Vec2(0.0f, -3.5f), 10)	// 기본 중력(캐릭터별 낙하감 차이는 Body::gravityScale로 따로 둠, Character.cpp 참고)
+	: world(Vec2(0.0f, -1.9f), 10)	// 기본 중력(낙하가 전체적으로 조금 더 느리길 원하는 피드백으로 재조정, 캐릭터별 차이는 Body::gravityScale로 따로 둠, Character.cpp 참고)
 	, characterCount(0)
 	, aimingCharacter(NULL)
 	, turnManager(kSettleSpeedEpsilon, kSettleHoldTime, kTurnTimeout)
@@ -80,6 +88,7 @@ Game::Game()
 	, fogTimer(0.0f)
 	, fogAmount(0.0f)
 	, seasonWindPhase(0.0f)
+	, snowTimer(0.0f)
 	, rerollsLeft(kMaxRerolls)
 {
 }
@@ -104,6 +113,7 @@ void Game::LoadStage(int index)
 	fogTimer = 0.0f;
 	fogAmount = 0.0f;
 	seasonWindPhase = 0.0f;
+	snowTimer = 0.0f;
 	bag.clear();
 	queue.clear();
 	rerollsLeft = kMaxRerolls;
@@ -199,11 +209,13 @@ void Game::RequestReroll()
 
 void Game::SwapWithQueue(int indexAhead)
 {
-	if (!aimingCharacter)
+	if (!aimingCharacter || rerollsLeft <= 0)
 		return;
 
 	if (indexAhead < 0 || indexAhead >= (int)queue.size())
 		return;
+
+	--rerollsLeft;	// 대기열 교체도 리롤과 같은 한정된 횟수를 소모(PPT 슬라이드6 "리롤 판당 2회"와 동일한 자원)
 
 	CharacterKind queuedKind = queue[indexAhead];
 	queue[indexAhead] = aimingCharacter->GetKind();	// 지금 들고 있던 캐릭터는 그 자리로 들어가 대기열 순서만 맞바뀜(가방에 돌아가지 않음)
@@ -271,7 +283,7 @@ void Game::Update(float dt, const GameInput& input)
 			turnManager.StartTurn(dropped);
 			frameEvents.dropped = true;
 
-			// 돌풍/안개(간섭): 이 특성을 뽑은 캐릭터를 드롭하면 항상 적용(플레이어가 켜고 끄는 게 아님)
+			// 돌풍/안개/겨울눈(간섭): 이 특성을 뽑은 캐릭터를 드롭하면 항상 적용(플레이어가 켜고 끄는 게 아님)
 			if (dropped->GetTrait() == Trait_Gust)
 			{
 				gustTimer = kGustDuration;
@@ -280,6 +292,9 @@ void Game::Update(float dt, const GameInput& input)
 
 			if (dropped->GetTrait() == Trait_Fog)
 				fogTimer = kFogDuration;
+
+			if (dropped->GetTrait() == Trait_Snow)
+				snowTimer = kSnowDuration;
 		}
 	}
 
@@ -311,6 +326,14 @@ void Game::Update(float dt, const GameInput& input)
 		fogTimer -= dt;
 	fogAmount = Clamp(fogTimer / kFogDuration, 0.0f, 1.0f);
 
+	// 겨울눈(간섭 특성): 켜진 동안에만 바닥이 미끄럽다(스테이지 계절과 무관하게 특성이 터졌을 때만 적용)
+	if (snowTimer > 0.0f)
+		snowTimer -= dt;
+
+	float platformFriction = (snowTimer > 0.0f) ? kWinterPlatformFriction : kDefaultPlatformFriction;
+	for (int i = 0; i < stage.GetPlatformCount(); ++i)
+		platformBodies[i].friction = platformFriction;
+
 	for (size_t i = 0; i < characterPtrs.size(); ++i)
 		characterPtrs[i]->BeginFrame();
 
@@ -327,11 +350,12 @@ void Game::Update(float dt, const GameInput& input)
 		if (c->WasJustImpacted())
 		{
 			frameEvents.maxImpactStrength = Max(frameEvents.maxImpactStrength, c->GetImpactStrength());
-			frameEvents.impactSoundKinds.push_back(c->GetKind());
+			SoundImpactEvent e = { c, c->GetKind() };
+			frameEvents.impactSoundEvents.push_back(e);
 		}
 
 		if (c->WasJustSoundStopped())
-			frameEvents.stopImpactSound = true;
+			frameEvents.stoppedSoundCharacters.push_back(c);
 	}
 
 	UpdateTowerHeight();

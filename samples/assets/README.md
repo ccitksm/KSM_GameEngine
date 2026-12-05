@@ -28,6 +28,7 @@ samples/assets/
     gust.png                     돌풍 아이콘
     fog.png                      안개 아이콘
     heavy.png                    중량화 아이콘
+    snow.png                     겨울눈 아이콘(간섭 - 캐릭터 위에는 안 뜨고 Gust/Fog처럼 환경 연출로만 표시)
 ```
 
 `<name>`은 `samples/Character.cpp`의 `kCharacters` 등록표에 있는 이름과 정확히 일치해야 한다(대소문자 포함). 현재 등록된 이름:
@@ -62,7 +63,7 @@ kirby, ace, punch, chiikawa, lupy, popcat
 
 - 계절은 `samples/Game.cpp`의 `kStages[]`에서 스테이지마다 고정 배정된다: `practice`/`basic`/`floors`=기본, `pillar`=가을, `bridge`=겨울.
 - 가을: 낙하 중인 조각에만 스테이지 내내 약한 좌우 바람이 흔들리고(`Trait_Gust` 특성 한 턴짜리 돌풍보다 약함, `Game.cpp`의 `kSeasonWindForce`로 조절), 화면에는 `effects/autumn_leaf.png`가 바람에 날리는 연출이 깔린다(`main.cpp`의 `DrawAutumnWindEffect`).
-- 겨울: 발판 마찰이 낮아져 바닥이 미끄럽고(`Stage.cpp`의 `kWinterPlatformFriction`), 화면 맨 위부터 눈이 계속 내리는 연출이 추가된다(`main.cpp`의 `DrawSnowEffect`).
+- 겨울눈은 스테이지 계절이 아니라 `Trait_Snow`(간섭) 특성이다 - 이 특성을 뽑은 캐릭터를 드롭하는 순간부터 `kSnowDuration`(`Game.cpp`)만큼 바닥 마찰이 낮아지고(`kWinterPlatformFriction`) 눈 내리는 연출(`main.cpp`의 `DrawSnowEffect`)이 나온다. 어느 스테이지에서든 터질 수 있음(겨울 배경이어야만 되는 게 아님).
 - 계절을 바꾸고 싶으면(어떤 스테이지가 어떤 계절인지) `kStages[]`의 `Season_Normal`/`Season_Autumn`/`Season_Winter` 값만 바꾸면 된다.
 
 ## 스테이지 목록(1~5번 키로 전환)

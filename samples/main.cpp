@@ -218,10 +218,14 @@ static void DrawSprite(Body* body, const Texture& tex, const Vec2& squash, float
 	h.x *= squash.x * extraScale;
 	h.y *= squash.y * extraScale;
 
-	Vec2 v0 = body->position + R * Vec2(-h.x, -h.y);
-	Vec2 v1 = body->position + R * Vec2( h.x, -h.y);
-	Vec2 v2 = body->position + R * Vec2( h.x,  h.y);
-	Vec2 v3 = body->position + R * Vec2(-h.x,  h.y);
+	// 이미지 중심은 body->position(질량중심)이 아니라 body->imageOrigin 지점에 그려야
+	// 손으로 맞춘 충돌 도형(이미지 중심 기준으로 측정)과 정확히 겹친다.
+	Vec2 center = body->position + R * body->imageOrigin;
+
+	Vec2 v0 = center + R * Vec2(-h.x, -h.y);
+	Vec2 v1 = center + R * Vec2( h.x, -h.y);
+	Vec2 v2 = center + R * Vec2( h.x,  h.y);
+	Vec2 v3 = center + R * Vec2(-h.x,  h.y);
 
 	glBegin(GL_QUADS);
 	glTexCoord2f(0.0f, 1.0f); glVertex2f(v0.x, v0.y);
@@ -244,15 +248,14 @@ static void DrawBackground(const Texture& tex)
 	glBindTexture(GL_TEXTURE_2D, tex.glId);
 	glColor3f(1.0f, 1.0f, 1.0f);
 
-	const float hx = 120.0f;
-	const float loY = -20.0f;
-	const float hiY = 300.0f;
-
+	// 고정 크기 쿼드(세상 좌표)로 그리면 카메라가 줌인될수록 그 중 아주 작은 조각만 보여서 배경이 확대되어 보인다.
+	// 그래서 고정 크기 대신 이번 프레임 카메라가 실제로 보고 있는 범위(projLeft/Right/Bottom/Top)에 맞춰 매번 다시 그린다 -
+	// 줌이 달라져도 배경은 항상 화면에 꽉 차게 "맞춰" 보인다(월드에 고정된 배경이 아니라 하늘처럼 카메라를 따라다니는 배경).
 	glBegin(GL_QUADS);
-	glTexCoord2f(0.0f, 1.0f); glVertex2f(-hx, loY);
-	glTexCoord2f(1.0f, 1.0f); glVertex2f( hx, loY);
-	glTexCoord2f(1.0f, 0.0f); glVertex2f( hx, hiY);
-	glTexCoord2f(0.0f, 0.0f); glVertex2f(-hx, hiY);
+	glTexCoord2f(0.0f, 1.0f); glVertex2f(projLeft,  projBottom);
+	glTexCoord2f(1.0f, 1.0f); glVertex2f(projRight, projBottom);
+	glTexCoord2f(1.0f, 0.0f); glVertex2f(projRight, projTop);
+	glTexCoord2f(0.0f, 0.0f); glVertex2f(projLeft,  projTop);
 	glEnd();
 
 	glDisable(GL_TEXTURE_2D);
@@ -333,7 +336,12 @@ static void DrawWorldIcon(const Vec2& center, float halfSize, const Texture& tex
 	{
 		glEnable(GL_TEXTURE_2D);
 		glBindTexture(GL_TEXTURE_2D, tex.glId);
-		glColor3f(1.0f, 1.0f, 1.0f);
+
+		// PNG 알파 채널(아이콘 바깥 투명 배경)을 반영하려면 블렌딩을 켜야 한다 - 안 켜면 투명 픽셀의
+		// RGB가 그대로 불투명하게 칠해져서 아이콘 그림 대신 단색 네모(+테두리)처럼 보인다.
+		glEnable(GL_BLEND);
+		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+		glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
 
 		glBegin(GL_QUADS);
 		glTexCoord2f(0.0f, 1.0f); glVertex2f(center.x - halfSize, center.y - halfSize);
@@ -342,6 +350,7 @@ static void DrawWorldIcon(const Vec2& center, float halfSize, const Texture& tex
 		glTexCoord2f(0.0f, 0.0f); glVertex2f(center.x - halfSize, center.y + halfSize);
 		glEnd();
 
+		glDisable(GL_BLEND);
 		glDisable(GL_TEXTURE_2D);
 	}
 	else
@@ -364,8 +373,9 @@ static bool DrawCharacterTraitIcon(Body* body, CharacterTrait trait, const Vec2&
 	if (!TraitHasCharacterIcon(trait))
 		return false;
 
-	const float kIconHalfSize = 0.22f;
-	Vec2 center = body->position + Vec2(0.5f * body->width.x * 0.6f, 0.5f * body->width.y * 0.6f + 0.18f);
+	const float kIconHalfSize = 0.34f;	// 기존보다 크게(잘 안 보인다는 피드백)
+	Vec2 visualCenter = body->position + body->imageOrigin;	// 질량중심이 아니라 그림이 실제로 보이는 중심 기준
+	Vec2 center = visualCenter + Vec2(0.5f * body->width.x * 1.05f, 0.5f * body->width.y * 1.05f + 0.5f);	// 훨씬 더 오른쪽 위로
 
 	DrawWorldIcon(center, kIconHalfSize, Assets::GetTraitIconTexture(trait), GetTraitFallbackColor());
 
@@ -500,26 +510,32 @@ static void Keyboard(GLFWwindow* window, int key, int scancode, int action, int 
 
 	case GLFW_KEY_R:
 		game.Init();
+		StopAllSounds();
 		break;
 
 	case GLFW_KEY_1:
 		game.LoadStage(0);
+		StopAllSounds();
 		break;
 
 	case GLFW_KEY_2:
 		game.LoadStage(1);
+		StopAllSounds();
 		break;
 
 	case GLFW_KEY_3:
 		game.LoadStage(2);
+		StopAllSounds();
 		break;
 
 	case GLFW_KEY_4:
 		game.LoadStage(3);
+		StopAllSounds();
 		break;
 
 	case GLFW_KEY_5:
 		game.LoadStage(4);
+		StopAllSounds();
 		break;
 
 	case GLFW_KEY_A:
@@ -699,11 +715,16 @@ int main(int, char**)
 			PlaySoundEffect(Assets::GetGameOverSoundPath());
 
 		// 땅이든 다른 캐릭터든, 부딪힌 캐릭터는 각자 자기 종류의 소리를 낸다.
-		// 루프로 재생해서 접촉이 계속되면 계속 늘어나고, 접촉이 끝나고 기준시간도 지나면 그 순간 바로 끊는다.
-		for (size_t i = 0; i < events.impactSoundKinds.size(); ++i)
-			PlaySoundEffect(Assets::GetCharacterImpactSoundPath(events.impactSoundKinds[i]), true);
-		if (events.stopImpactSound)
-			StopSoundEffect();
+		// 캐릭터마다 독립된 사운드 채널(핸들)을 들고 있어서, 여러 캐릭터가 동시에 부딪혀도 소리가
+		// 서로를 끊지 않고 실제로 겹쳐 들린다(Sound.cpp의 다중 채널 참고).
+		for (size_t i = 0; i < events.impactSoundEvents.size(); ++i)
+		{
+			const SoundImpactEvent& e = events.impactSoundEvents[i];
+			SoundHandle handle = PlaySoundEffect(Assets::GetCharacterImpactSoundPath(e.kind), true);
+			e.character->SetSoundHandle(handle);
+		}
+		for (size_t i = 0; i < events.stoppedSoundCharacters.size(); ++i)
+			StopSoundEffect(events.stoppedSoundCharacters[i]->GetSoundHandle());
 
 		// 탑이 높아질수록 줌아웃 + 위로 패닝(목표치로 매 프레임 지수 보간)
 		float targetZoom = Clamp(kBaseZoom + game.GetHeightScore() * kZoomPerHeight, kBaseZoom, kMaxZoom);
@@ -735,7 +756,7 @@ int main(int, char**)
 		DrawGustEffect(game.GetGustAmount(), game.GetGustDirection());	// Trait_Gust(특성) 한 턴짜리 돌풍 연출
 		if (season == Season_Autumn)
 			DrawAutumnWindEffect(gustEffectPhase, Assets::GetAutumnLeafTexture());	// 가을 스테이지 내내 나오는 낙엽 연출
-		if (season == Season_Winter)
+		if (game.IsSnowing())	// 겨울눈 특성이 터져서 "눈 오는 상태"일 때만(스테이지 계절과 무관)
 			DrawSnowEffect(gustEffectPhase);
 
 		const Texture& platformTex = Assets::GetPlatformTexture(season);

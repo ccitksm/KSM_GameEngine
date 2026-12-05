@@ -136,6 +136,7 @@ const char* GetTraitName(CharacterTrait trait)
 	case Trait_Gust:			return "Gust";
 	case Trait_Fog:				return "Fog";
 	case Trait_Heavy:			return "Heavy";
+	case Trait_Snow:			return "Snow";
 	default:					return "None";
 	}
 }
@@ -150,6 +151,7 @@ const char* GetTraitDescription(CharacterTrait trait)
 	case Trait_Gust:			return "돌풍: 탑 전체에 잠깐 옆바람을 준다";
 	case Trait_Fog:				return "안개: 탑이 잘 보이지 않게 방해";
 	case Trait_Heavy:			return "중량화: 충격 변화를 거의 받지 않음";
+	case Trait_Snow:			return "겨울눈: 드롭하면 잠깐 눈이 내리고 바닥이 미끄러워짐";
 	default:					return "";
 	}
 }
@@ -167,6 +169,7 @@ Character::Character()
 	, soundActive(false)
 	, soundElapsed(0.0f)
 	, justStoppedSound(false)
+	, soundHandle(0)
 {
 }
 
@@ -203,6 +206,7 @@ void Character::BeginAim(Body* bodySlot, CharacterKind newKind, CharacterTrait n
 	soundActive = false;
 	soundElapsed = 0.0f;
 	justStoppedSound = false;
+	soundHandle = 0;
 }
 
 void Character::MoveHorizontal(float dx, float minX, float maxX)

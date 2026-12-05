@@ -23,17 +23,25 @@ struct GameInput
 	bool dropPressed;
 };
 
+// 누가(캐릭터 식별자) 부딪혔는지까지 같이 들고 있어야, main.cpp가 그 캐릭터 전용 사운드 채널 핸들을
+// Character::SetSoundHandle로 저장해뒀다가 나중에 그 캐릭터만 콕 집어 멈출 수 있다(Sound.cpp의 다중 채널 참고).
+struct SoundImpactEvent
+{
+	Character* character;
+	CharacterKind kind;
+};
+
 // 사운드 재생·화면 흔들림처럼 "이번 프레임에 뭔가 일어났는지"만 알면 되는 연출 트리거용 1프레임짜리 이벤트 모음
 struct FrameEvents
 {
-	FrameEvents() : dropped(false), settled(false), gameOverNewlyTriggered(false), maxImpactStrength(0.0f), stopImpactSound(false) {}
+	FrameEvents() : dropped(false), settled(false), gameOverNewlyTriggered(false), maxImpactStrength(0.0f) {}
 
 	bool dropped;					// 이번 프레임에 캐릭터를 드롭함
 	bool settled;					// 이번 프레임에 턴이 조용히 정착되며 끝남
 	bool gameOverNewlyTriggered;	// 이번 프레임에 처음으로 게임오버됨
 	float maxImpactStrength;		// 이번 프레임 캐릭터들 중 가장 강한 착지 충격(0~1)
-	std::vector<CharacterKind> impactSoundKinds;	// 이번 프레임에 땅·다른 캐릭터와 부딪힌 캐릭터들의 종류(각자 소리 재생용, 루프로 재생 시작)
-	bool stopImpactSound;			// 이번 프레임에 충돌 사운드를 끊어야 하는 순간인지(접촉이 끝나고 기준시간도 지남)
+	std::vector<SoundImpactEvent> impactSoundEvents;	// 이번 프레임에 땅·다른 캐릭터와 부딪힌 캐릭터들(각자 소리 재생용, 루프로 재생 시작)
+	std::vector<Character*> stoppedSoundCharacters;	// 이번 프레임에 3초 기준시간이 지나 사운드를 끊어야 하는 캐릭터들
 };
 
 class Game
@@ -60,6 +68,10 @@ public:
 	const char* GetStageName() const { return stageName; }
 	StageSeason GetSeason() const { return stage.GetSeason(); }	// 배경·바닥 텍스처, 눈 연출 등 렌더링 쪽에서 참조
 
+	// 겨울눈(간섭 특성)을 뽑은 캐릭터를 드롭하면 그 순간부터 잠깐 "눈이 오는 상태"가 켜진다(스테이지 계절과 무관).
+	// 눈이 오는 동안에만 바닥이 미끄럽고(마찰 감소) 화면에 눈 연출이 나온다.
+	bool IsSnowing() const { return snowTimer > 0.0f; }
+
 	// 조준 중인 캐릭터에 뽑힌 특성(플레이어가 켜고 끄는 게 아니라 드롭하면 항상 적용됨, 조준 중인 캐릭터 없으면 Trait_None)
 	CharacterTrait GetAimingTrait() const;
 
@@ -73,7 +85,7 @@ public:
 	int GetRerollsLeft() const { return rerollsLeft; }
 	int GetQueuePreviewCount() const { return (int)queue.size(); }
 	CharacterKind GetQueuePreview(int indexAhead) const;	// 0=다음, 1=다다음 ...
-	void SwapWithQueue(int indexAhead);	// 지금 들고 있는 캐릭터와 대기열의 indexAhead번째를 맞바꿈(무제한, 리롤과 별개)
+	void SwapWithQueue(int indexAhead);	// 지금 들고 있는 캐릭터와 대기열의 indexAhead번째를 맞바꿈(리롤과 같은 rerollsLeft를 소모, 무제한 아님)
 
 private:
 	void SpawnAimingCharacter();	// 다음 캐릭터를 조준 상태로 생성
@@ -123,6 +135,8 @@ private:
 	float fogTimer;
 	float fogAmount;
 	float seasonWindPhase;	// 가을 스테이지: 낙하 중인 조각에 계속 가하는 좌우 바람의 위상(시간 누적)
+
+	float snowTimer;	// 겨울눈 특성이 터지면 kSnowDuration으로 세팅, 0 초과인 동안만 "눈 오는 상태"
 
 	std::vector<CharacterKind> bag;	// 가방: 아직 대기열에 편입되지 않은 캐릭터 풀
 	std::deque<CharacterKind> queue;	// 대기열: 앞(index 0)부터 순서대로 소비

@@ -4,12 +4,13 @@
 struct Body;
 struct World;
 
-// 스테이지마다 고정 배정되는 계절 - 기본(Normal) 외엔 낙하 중인 조각에 영향을 주는 맵 환경 효과
+// 스테이지마다 고정 배정되는 계절 - 배경·발판 텍스처 선택 + 가을의 지속 바람 연출용.
+// 겨울눈(바닥 미끄러움 + 눈 연출)은 더 이상 계절이 아니라 Trait_Snow(간섭 특성)가 터졌을 때만 적용됨(Game.cpp 참고).
 enum StageSeason
 {
 	Season_Normal,	// 기본, 특수 효과 없음
 	Season_Autumn,	// 가을: 낙하 중인 조각에 약한 좌우 바람이 계속 흔들림
-	Season_Winter	// 겨울: 바닥이 미끄러움(발판 마찰 감소)
+	Season_Winter	// 겨울: 배경·발판 텍스처만 겨울용(게임플레이 효과는 Trait_Snow 발동 시에만)
 };
 
 // w·h는 Body::width와 동일

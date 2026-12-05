@@ -21,7 +21,7 @@ typedef int CharacterKind;
 int GetCharacterKindCount();	// 등록된 캐릭터 종류 수(kCharacters 배열 크기)
 const char* GetCharacterKindName(CharacterKind kind);	// 파일명 접두사이자 표시 이름(예: "kirby")
 
-// PPT 슬라이드7 "캐릭터 특성 구성" 기준 6종
+// PPT 슬라이드7 "캐릭터 특성 구성" 6종 + 겨울눈(간섭, PPT 외 추가 요구사항)
 enum CharacterTrait
 {
 	Trait_None,
@@ -30,10 +30,11 @@ enum CharacterTrait
 	Trait_Solidify,		// 굳히기(성질) - 배치 시 밀접한 블록들과 연결
 	Trait_Gust,			// 돌풍(간섭) - 탑 전체에 잠깐 옆바람
 	Trait_Fog,			// 안개(간섭) - 탑이 잘 보이지 않게 방해
-	Trait_Heavy			// 중량화(성질) - 충격 변화를 받지 않음
+	Trait_Heavy,		// 중량화(성질) - 충격 변화를 받지 않음
+	Trait_Snow			// 겨울눈(간섭) - 뽑힌 캐릭터를 드롭하면 그 순간부터 잠깐 눈이 내리고 바닥이 미끄러워짐
 };
 
-const int kCharacterTraitCount = 7;
+const int kCharacterTraitCount = 8;
 
 const char* GetTraitName(CharacterTrait trait);
 const char* GetTraitDescription(CharacterTrait trait);	// 호버 툴팁용 설명(PPT 슬라이드7 문구 기반)
@@ -71,6 +72,11 @@ public:
 	// 충돌 사운드: 충돌 시작 시 kSoundBaselineDuration만 재생하고 끊는다. 재생 중에 새 충돌이 또 생기면 처음부터 다시 그만큼 연장됨.
 	bool WasJustSoundStopped() const { return justStoppedSound; }	// 이번 프레임에 사운드를 끊어야 하는 순간인지
 
+	// 이 캐릭터가 지금 재생 중인 사운드 채널 핸들(main.cpp가 재생 시작 직후 저장해두고, 끊을 때 다시 꺼내 씀).
+	// 캐릭터마다 독립된 채널에서 재생되므로 여러 캐릭터가 동시에 부딪혀도 소리가 서로 끊지 않고 겹쳐 들린다.
+	void SetSoundHandle(int handle) { soundHandle = handle; }
+	int GetSoundHandle() const { return soundHandle; }
+
 private:
 	Body* body;
 	CharacterPhase phase;
@@ -86,6 +92,7 @@ private:
 	bool soundActive;
 	float soundElapsed;
 	bool justStoppedSound;
+	int soundHandle;
 };
 
 #endif

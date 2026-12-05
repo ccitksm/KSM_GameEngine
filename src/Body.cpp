@@ -34,6 +34,7 @@ static void ResetDynamics(Body* b)
 	b->torque = 0.0f;
 	b->friction = 0.2f;
 	b->gravityScale = 1.0f;
+	b->imageOrigin.Set(0.0f, 0.0f);
 }
 
 Body::Body()
@@ -352,6 +353,10 @@ void Body::EndCompose(float totalMass)
 		com += shapeMasses[i] * shapes[i].centroid;
 	}
 	com *= 1.0f / totalMass;
+
+	// 도형을 쌓을 때 기준으로 삼은 원점(이미지 중심)은 질량중심 재배치 후 -com 지점으로 밀려난다.
+	// DrawSprite가 이 값을 알아야 스프라이트를 그 지점에 그려서 충돌 도형과 다시 맞출 수 있다.
+	imageOrigin = -1.0f * com;
 
 	for (int i = 0; i < shapeCount; ++i)
 	{
