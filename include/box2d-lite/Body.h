@@ -25,11 +25,11 @@ enum ShapeType
 struct Shape
 {
 	static const int kMaxPolyVerts = 16;
-
+	// 원래는 사각형(Box)뿐이었고, 이번에 Circle · Triangle · Polygon 을 추가함
 	ShapeType type;
 	Vec2 centroid;
-	float radius;
-	int vertexCount;
+	float radius;    // Circle 전용
+	int vertexCount; // Circle 은 0
 	Vec2 vertices[kMaxPolyVerts];
 	Vec2 normals[kMaxPolyVerts];
 };

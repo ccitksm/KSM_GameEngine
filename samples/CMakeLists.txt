@@ -34,3 +34,8 @@ target_link_libraries(samples PUBLIC box2d-lite glfw imgui glad ${OPENGL_LIBRARI
 if (WIN32)
 	target_link_libraries(samples PUBLIC winmm)
 endif()
+
+add_custom_command(TARGET samples POST_BUILD
+	COMMAND ${CMAKE_COMMAND} -E copy_directory
+		${CMAKE_CURRENT_SOURCE_DIR}/assets
+		$<TARGET_FILE_DIR:samples>/assets)

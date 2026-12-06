@@ -338,7 +338,7 @@ void Body::EndCompose(float totalMass)
 
 	Vec2 com(0.0f, 0.0f);
 	float shapeMasses[kMaxShapes];
-
+	// 각 도형이 차지한 면적 비율대로 질량을 나눠 갖고, 그 질량으로 가중 평균한 위치가 전체 무게중심
 	for (int i = 0; i < shapeCount; ++i)
 	{
 		shapeMasses[i] = totalMass * (areas[i] / totalArea);

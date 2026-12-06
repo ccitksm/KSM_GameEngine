@@ -3,10 +3,33 @@
 #include <string>
 #include <vector>
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
+
 namespace
 {
 	std::string AssetDir()
 	{
+#ifdef _WIN32
+		wchar_t exePath[MAX_PATH];
+		DWORD len = GetModuleFileNameW(NULL, exePath, MAX_PATH);
+		if (len > 0 && len < MAX_PATH)
+		{
+			std::wstring wpath(exePath, len);
+			size_t wpos = wpath.find_last_of(L"/\\");
+			std::wstring wdir = (wpos == std::wstring::npos) ? std::wstring() : wpath.substr(0, wpos + 1);
+
+			int utf8Len = WideCharToMultiByte(CP_UTF8, 0, wdir.c_str(), -1, NULL, 0, NULL, NULL);
+			if (utf8Len > 0)
+			{
+				std::string dir((size_t)utf8Len - 1, '\0');
+				WideCharToMultiByte(CP_UTF8, 0, wdir.c_str(), -1, &dir[0], utf8Len, NULL, NULL);
+				return dir + "assets/";
+			}
+		}
+#endif
 		std::string file = __FILE__;
 		size_t pos = file.find_last_of("/\\");
 		std::string dir = (pos == std::string::npos) ? std::string() : file.substr(0, pos + 1);

@@ -48,7 +48,7 @@ struct ArbiterKey
 {
 	ArbiterKey(Body* b1, int s1, Body* b2, int s2)
 	{
-		if (b1 < b2)
+		if (b1 < b2) // 포인터 크기로 항상 같은 순서로 정렬해, (A,B) 와 (B,A) 를 같은 키로 만든다
 		{
 			body1 = b1; shape1 = s1;
 			body2 = b2; shape2 = s2;
@@ -59,7 +59,7 @@ struct ArbiterKey
 			body2 = b1; shape2 = s1;
 		}
 	}
-
+	// body 포인터뿐 아니라 shape 인덱스까지 같아야 같은 접촉: 한 캐릭터의 여러 부위를 구분하기 위함
 	Body* body1;
 	int shape1;
 	Body* body2;
@@ -90,7 +90,7 @@ struct Arbiter
 
 inline bool operator < (const ArbiterKey& a1, const ArbiterKey& a2)
 {
-	if (a1.body1 != a2.body1)
+	if (a1.body1 != a2.body1) // body1 → shape1 → body2 → shape2 순서로 비교 (std::map 정렬 기준)
 		return a1.body1 < a2.body1;
 
 	if (a1.shape1 != a2.shape1)

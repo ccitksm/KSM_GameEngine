@@ -79,7 +79,7 @@ static float FindMaxSeparation(int* edgeIndex,
 
 	float bestSeparation = -FLT_MAX;
 	int bestIndex = 0;
-
+	// 변의 법선 방향으로 두 도형을 투영해, 그 방향에서 얼마나 떨어져 있는지(분리 거리)를 잰다
 	for (int i = 0; i < count1; ++i)
 	{
 		Vec2 nWorld = xf1 * shapeA.normals[i];
@@ -93,7 +93,7 @@ static float FindMaxSeparation(int* edgeIndex,
 			if (sij < si)
 				si = sij;
 		}
-
+		// B의 꼭짓점 중 A의 이 변에 가장 가깝게 다가온 거리(si)가 이 방향의 분리 거리
 		if (si > bestSeparation)
 		{
 			bestSeparation = si;
@@ -150,7 +150,7 @@ static int CollidePolygons(Contact* contacts,
 
 	int edgeB;
 	float separationB = FindMaxSeparation(&edgeB, bodyB, shapeB, bodyA, shapeA);
-
+	// A→B, B→A 양쪽에서 각각 분리 거리를 구해, 둘 중 하나라도 겹치지 않으면 충돌이 아니다
 	if (separationA > 0.0f || separationB > 0.0f)
 		return 0;
 
@@ -238,16 +238,16 @@ static int CollideCircles(Contact* contacts,
 	Vec2 centerB = bodyB->position + Mat22(bodyB->rotation) * shapeB.centroid;
 
 	Vec2 d = centerB - centerA;
-	float dist = d.Length();
-	float rSum = shapeA.radius + shapeB.radius;
+	float dist = d.Length();            // 두 중심 사이 거리
+	float rSum = shapeA.radius + shapeB.radius; // 반지름의 합
 
-	if (dist >= rSum)
+	if (dist >= rSum) // 거리가 반지름 합보다 크면 안 닿은 것
 		return 0;
 
-	Vec2 normal = dist > FLT_EPSILON ? (1.0f / dist) * d : Vec2(0.0f, 1.0f);
+	Vec2 normal = dist > FLT_EPSILON ? (1.0f / dist) * d : Vec2(0.0f, 1.0f); // 중심을 잇는 선이 곧 밀어낼 방향
 
 	contacts[0].normal = normal;
-	contacts[0].separation = dist - rSum;
+	contacts[0].separation = dist - rSum; // 음수이면 그만큼 파고든 깊이
 	contacts[0].position = centerA + shapeA.radius * normal;
 	contacts[0].feature.value = 0;
 
@@ -267,7 +267,7 @@ static int CollidePolygonAndCircle(Contact* contacts,
 	int vertexCount = polyShape.vertexCount;
 	int normalIndex = 0;
 	float separation = -FLT_MAX;
-
+	// 다각형의 각 변(법선) 방향으로 원 중심까지 거리를 재서, 가장 멀리 벗어난 변을 찾는다
 	for (int i = 0; i < vertexCount; ++i)
 	{
 		float s = Dot(polyShape.normals[i], center - polyShape.vertices[i]);
@@ -277,7 +277,7 @@ static int CollidePolygonAndCircle(Contact* contacts,
 			normalIndex = i;
 		}
 	}
-
+	// 그 거리가 반지름보다 크면 원이 다각형 밖으로 완전히 벗어난 것
 	float radius = circleShape.radius;
 	if (separation > radius)
 		return 0;
@@ -289,7 +289,7 @@ static int CollidePolygonAndCircle(Contact* contacts,
 
 	Vec2 localNormal;
 	float localSeparation;
-
+	// 원 중심이 변 안쪽(separation<0)이면 변의 법선 방향, 바깥이면 가까운 꼭짓점 방향으로 민다
 	if (separation < 0.0f)
 	{
 		localNormal = polyShape.normals[normalIndex];
@@ -343,15 +343,15 @@ int Collide(Contact* contacts, Body* bodyA, int shapeIndexA, Body* bodyB, int sh
 
 	bool circleA = shapeA.type == Shape_Circle;
 	bool circleB = shapeB.type == Shape_Circle;
-
+	// 원-원 / 원-다각형 / 다각형-다각형, 세 경우로 나눠 알맞은 함수로 보낸다
 	if (circleA && circleB)
 		return CollideCircles(contacts, bodyA, shapeA, bodyB, shapeB);
 
 	if (circleA && !circleB)
 	{
-		int n = CollidePolygonAndCircle(contacts, bodyB, shapeB, bodyA, shapeA);
+		int n = CollidePolygonAndCircle(contacts, bodyB, shapeB, bodyA, shapeA); // A가 원이므로 인자 순서를 바꿔서 넣음
 		for (int i = 0; i < n; ++i)
-			contacts[i].normal = -contacts[i].normal;
+			contacts[i].normal = -contacts[i].normal; // 바꿔 넣은 만큼 법선 방향도 반대로 되돌림
 		return n;
 	}
 
