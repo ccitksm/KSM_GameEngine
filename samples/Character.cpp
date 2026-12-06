@@ -30,13 +30,14 @@ namespace
 	// 몸통 원 1개 + 양쪽 귀 돌기 2개(작게, 튀어나온 부분만) + 아래 발 돌기 2개
 	void BuildKirby(Body* b)
 	{
-		// 사용자 피드백으로 발들을 살짝 왼쪽 위로 옮김
+		// 반복된 축소 요청들로 캐릭터들이 전체적으로 작아져 보인다는 피드백으로, 전 캐릭터 공통 1.35배 확대 적용
+		// (body->width가 커지면 렌더링도 그에 맞춰 커짐 - DrawSprite의 FitHalfSizeToTexture 참고)
 		b->BeginCompose();
-		b->AddCircleShape(Vec2( 0.0f,   0.0f), 0.93f);		// 몸통
-		b->AddCircleShape(Vec2(-0.98f,  0.33f), 0.14f);	// 왼쪽 귀(몸통 테두리 밖으로 튀어나온 만큼만)
-		b->AddCircleShape(Vec2( 0.97f,  0.20f), 0.12f);	// 오른쪽 귀
-		b->AddCircleShape(Vec2(-0.60f, -0.89f), 0.11f);	// 왼쪽 발
-		b->AddCircleShape(Vec2( 0.50f, -0.89f), 0.11f);	// 오른쪽 발
+		b->AddCircleShape(Vec2( 0.0f,   0.0f), 1.26f);		// 몸통
+		b->AddCircleShape(Vec2(-1.32f,  0.45f), 0.19f);	// 왼쪽 귀(몸통 테두리 밖으로 튀어나온 만큼만)
+		b->AddCircleShape(Vec2( 1.31f,  0.27f), 0.16f);	// 오른쪽 귀
+		b->AddCircleShape(Vec2(-0.81f, -1.20f), 0.15f);	// 왼쪽 발
+		b->AddCircleShape(Vec2( 0.68f, -1.20f), 0.15f);	// 오른쪽 발
 	}
 
 	// 에이스: ACE1.png(382x362, 중심 191,181, scale=1/181)
@@ -44,59 +45,56 @@ namespace
 	// 팔 2개는 원이 아니라 삼각형으로 - 팔은 둥글지 않고 어깨에서 손까지 가늘어지는 모양이라 삼각형이 훨씬 덜 남는다.
 	void BuildAce(Body* b)
 	{
-		// 사용자 피드백으로 전체 도형을 추가로 왼쪽(-0.06)으로 옮기고, 다리는 더 세로로 세워지게(각도 증가),
-		// 팔 삼각형은 어깨 쪽(v0) 고정한 채 손 쪽을 어깨로 당겨서 몸통에 더 바짝 붙게 축소함.
+		// 전 캐릭터 공통 1.35배 확대 적용(각도는 그대로, 위치·크기만 확대)
 		b->BeginCompose();
-		b->AddCircleShape(Vec2( 0.421f,  0.610f), 0.281f);					// 머리카락(얼굴은 몸통 박스가 이미 덮음)
-		b->AddBoxShape(Vec2(-0.007f, -0.055f), 0.0f,  Vec2(0.884f, 0.994f));	// 몸통(가슴~벨트, 얼굴 아래쪽 포함)
-		b->AddTriangleShape(Vec2(-0.090f, 0.663f), Vec2(-0.513f, 0.287f), Vec2(-0.677f, -0.206f));	// 위로 치켜든 팔(어깨~손)
-		b->AddTriangleShape(Vec2( 0.462f, 0.331f), Vec2( 0.815f, -0.045f), Vec2( 0.697f, -0.514f));	// 앞으로 뻗은 팔(어깨~손)
-		b->AddBoxShape(Vec2(-0.505f, -0.580f), 0.42f, Vec2(1.345f, 0.442f));	// 다리(더 세로로 세워진 방향)
+		b->AddCircleShape(Vec2( 0.57f,  0.82f), 0.38f);					// 머리카락(얼굴은 몸통 박스가 이미 덮음)
+		b->AddBoxShape(Vec2(-0.01f, -0.07f), 0.0f,  Vec2(1.19f, 1.34f));	// 몸통(가슴~벨트, 얼굴 아래쪽 포함)
+		b->AddTriangleShape(Vec2(-0.189f, 0.895f), Vec2(-0.760f, 0.387f), Vec2(-0.982f, -0.278f));	// 위로 치켜든 팔(어깨~손)
+		b->AddTriangleShape(Vec2( 0.624f, 0.447f), Vec2( 1.100f, -0.061f), Vec2( 0.941f, -0.694f));	// 앞으로 뻗은 팔(어깨~손)
+		b->AddBoxShape(Vec2(-0.682f, -0.783f), 0.55f, Vec2(1.816f, 0.597f));	// 다리(더 세로로 세워진 방향)
 	}
 
 	// 펀치: Punch1.png(230x172)는 배경까지 포함한 통짜 이미지라 박스 하나로 이미지 전체를 그대로 덮는다
 	void BuildPunch(Body* b)
 	{
+		// 전 캐릭터 공통 1.35배 확대 적용
 		b->BeginCompose();
-		b->AddBoxShape(Vec2(0.0f, 0.0f), 0.0f, Vec2(2.674f, 2.0f));
+		b->AddBoxShape(Vec2(0.0f, 0.0f), 0.0f, Vec2(3.61f, 2.70f));
 	}
 
 	// 치이카와: chiikawa1.png(738x414) 한 장에 코요한 캐릭터 3명이 나란히 붙어있지만 쪼개지 않고
-	// 하나의 큰 캐릭터로 취급 - 단, 뭉뚱그린 큰 원 1개씩이 아니라 각 캐릭터마다 머리 원 + 몸통 원 2개씩(총 6개)으로
-	// 머리~몸통 사이 잘록한 윤곽을 살린다(중심 369,207, scale=1/207)
+	// 하나의 큰 캐릭터로 취급 - 사용자 피드백으로 캐릭터마다 머리+몸통 원 2개씩 쓰던 걸 단순화해서
+	// 기존 머리 원 하나만 쓰고 반지름만 살짝 키움(캐릭터당 원 1개, 총 3개)
 	void BuildChiikawa(Body* b)
 	{
-		// 사용자 피드백으로 머리·몸통 반지름을 더 줄이고, 좌우 캐릭터 중심도 가운데로 더 좁힘(±0.95 -> ±0.80)
+		// 원 각각을 자기 반지름의 절반만큼 위로 올리고, 전 캐릭터 공통 1.35배 확대까지 적용
 		b->BeginCompose();
-		b->AddCircleShape(Vec2(-0.80f,  0.179f), 0.34f);	// 왼쪽(리본) 캐릭터 머리
-		b->AddCircleShape(Vec2(-0.80f, -0.546f), 0.31f);	// 왼쪽(리본) 캐릭터 몸통
-		b->AddCircleShape(Vec2( 0.0f,   0.203f), 0.39f);	// 가운데(흰색) 캐릭터 머리
-		b->AddCircleShape(Vec2( 0.0f,  -0.546f), 0.31f);	// 가운데(흰색) 캐릭터 몸통
-		b->AddCircleShape(Vec2( 0.80f,  0.179f), 0.34f);	// 오른쪽(토끼) 캐릭터 머리
-		b->AddCircleShape(Vec2( 0.80f, -0.546f), 0.31f);	// 오른쪽(토끼) 캐릭터 몸통
+		b->AddCircleShape(Vec2(-0.49f, -0.06f), 0.59f);	// 왼쪽(리본) 캐릭터
+		b->AddCircleShape(Vec2( 0.0f,  -0.07f), 0.69f);	// 가운데(흰색) 캐릭터
+		b->AddCircleShape(Vec2( 0.49f, -0.06f), 0.59f);	// 오른쪽(토끼) 캐릭터
 	}
 
 	// 루피(카피바라 인형): Lupy1.png(333x430, 중심 166.5,215, scale=1/215)
 	void BuildLupy(Body* b)
 	{
-		// 사용자 피드백으로 꼬리 돌기를 없애고, 머리·몸통을 계속 더 줄여서 캐릭터 가운데(x=0)에 맞춤
+		// 꼬리 돌기는 없앤 채로, 전 캐릭터 공통 1.35배 확대 적용
 		b->BeginCompose();
-		b->AddCircleShape(Vec2( 0.0f,    0.326f), 0.37f);	// 머리
-		b->AddCircleShape(Vec2( 0.0f,   -0.48f),  0.32f);	// 몸통(배)
-		b->AddCircleShape(Vec2(-0.426f,  0.465f), 0.093f);	// 왼쪽 귀(작게, 튀어나온 만큼만)
-		b->AddCircleShape(Vec2( 0.412f,  0.488f), 0.093f);	// 오른쪽 귀
+		b->AddCircleShape(Vec2( 0.0f,   0.31f), 0.50f);	// 머리
+		b->AddCircleShape(Vec2( 0.0f,  -0.51f), 0.43f);	// 몸통(배)
+		b->AddCircleShape(Vec2(-0.58f,  0.63f), 0.13f);	// 왼쪽 귀(작게, 튀어나온 만큼만)
+		b->AddCircleShape(Vec2( 0.56f,  0.66f), 0.13f);	// 오른쪽 귀
 	}
 
 	// 팝캣(고양이 밈): popcat1.png(256x302, 중심 128,151, scale=1/151)
 	// 고양이 귀는 둥글지 않고 뾰족하므로 원 대신 삼각형으로 구성
 	void BuildPopcat(Body* b)
 	{
-		// 사용자 피드백으로 귀 삼각형들을 위아래로 더 낮추고(높이 축소), 오른쪽 귀는 오른쪽으로 살짝 기울임
+		// 전 캐릭터 공통 1.35배 확대 적용
 		b->BeginCompose();
-		b->AddCircleShape(Vec2( 0.113f,  0.089f), 0.563f);					// 머리
-		b->AddBoxShape(Vec2( 0.013f, -0.593f), 0.0f, Vec2(1.15f, 0.56f));	// 가슴/어깨
-		b->AddTriangleShape(Vec2(-0.680f, 0.767f), Vec2(-0.540f, 0.271f), Vec2(-0.230f, 0.407f));	// 왼쪽 귀
-		b->AddTriangleShape(Vec2( 0.471f, 0.899f), Vec2( 0.173f, 0.626f), Vec2( 0.621f, 0.581f));	// 오른쪽 귀(오른쪽으로 살짝 기울임)
+		b->AddCircleShape(Vec2( 0.15f,  0.12f), 0.76f);					// 머리
+		b->AddBoxShape(Vec2( 0.02f, -0.80f), 0.0f, Vec2(1.55f, 0.76f));	// 가슴/어깨
+		b->AddTriangleShape(Vec2(-0.92f, 1.04f), Vec2(-0.73f, 0.37f), Vec2(-0.31f, 0.55f));	// 왼쪽 귀
+		b->AddTriangleShape(Vec2( 0.64f, 1.21f), Vec2( 0.23f, 0.85f), Vec2( 0.84f, 0.78f));	// 오른쪽 귀(오른쪽으로 살짝 기울임)
 	}
 
 	const float kDefaultGravityScale = 1.0f;

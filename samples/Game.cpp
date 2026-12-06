@@ -5,19 +5,19 @@
 namespace
 {
 	// 기본 줌(kBaseZoom=10, main.cpp)에서 화면 가로폭은 2*10*aspect(16:9=1.778) ≈ 35.6유닛 -
-	// "발판이 화면의 2/3는 차지해야 한다"는 피드백에 맞춰 기본 발판 폭을 약 24(≈35.6*2/3)로 통일.
+	// 처음엔 화면의 2/3(≈24)로 맞췄다가, 피드백으로 기본 발판은 화면의 1/2(≈18)로 다시 축소함.
 	// pillar는 의도적으로 좁게 만든 고난이도 스테이지라 예외로 비율만 유지(폭을 맞추면 그 특성이 사라짐).
-	const PlatformDef kPracticePlatforms[] = { { 0.0f, 0.0f, 24.0f, 1.0f, 0.0f } };
-	const PlatformDef kBasicPlatforms[]    = { { 0.0f, 0.0f, 24.0f, 1.0f, 0.0f } };
+	const PlatformDef kPracticePlatforms[] = { { 0.0f, 0.0f, 18.0f, 1.0f, 0.0f } };
+	const PlatformDef kBasicPlatforms[]    = { { 0.0f, 0.0f, 18.0f, 1.0f, 0.0f } };
 	const PlatformDef kPillarPlatforms[]   = { { 0.0f, 0.0f,  8.0f, 1.0f, 0.0f } };	// 여전히 제일 좁은 난이도 스테이지지만 명시적 요청으로 확대
-	const PlatformDef kBridgePlatforms[]   =	// 두 개로 나뉜 바닥(다리) - 틈 폭은 그대로 두고 합쳐서 2/3 화면폭(24)이 되도록
+	const PlatformDef kBridgePlatforms[]   =	// 두 개로 나뉜 바닥(다리) - 틈 폭 비율은 그대로 두고 합쳐서 화면 1/2폭(18)이 되도록
 	{
-		{ -6.5f, 0.0f, 11.0f, 1.0f, 0.0f },
-		{  6.5f, 0.0f, 11.0f, 1.0f, 0.0f },
+		{ -4.875f, 0.0f, 8.25f, 1.0f, 0.0f },
+		{  4.875f, 0.0f, 8.25f, 1.0f, 0.0f },
 	};
-	const PlatformDef kFloorsPlatforms[]   =	// 1층(2/3 화면폭) + 2층(가운데로 모이는 V자 경사 두 짝, 1층과 같은 비율로 확대) 구조
+	const PlatformDef kFloorsPlatforms[]   =	// 1층(화면 1/2폭) + 2층(가운데로 모이는 V자 경사 두 짝) 구조
 	{
-		{ 0.0f,  0.0f, 24.0f, 1.0f,  0.0f },	// 1층: 2/3 화면폭을 덮는 넓은 바닥
+		{ 0.0f,  0.0f, 18.0f, 1.0f,  0.0f },	// 1층: 화면 1/2폭을 덮는 바닥
 		{ -4.0f, 4.3f, 10.0f, 1.0f, -0.3f },	// 2층 왼쪽 경사(가운데로 내려가는 V자 왼팔)
 		{  4.0f, 4.3f, 10.0f, 1.0f,  0.3f },	// 2층 오른쪽 경사(가운데로 내려가는 V자 오른팔, 왼팔과 가운데서 겹쳐 틈이 없음)
 	};
