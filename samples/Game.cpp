@@ -33,7 +33,11 @@ namespace
 	};
 	const int kStageCount = sizeof(kStages) / sizeof(kStages[0]);
 
-	const float kCharacterHalfWidth = 0.5f;	// 조준 범위 계산용 참고치
+	// 조준 좌우 이동 범위를 제한하는 참고치 - 캐릭터들이 몇 차례에 걸쳐 전체적으로 커지면서(최대 1.35~2배)
+	// 이 값이 실제 캐릭터 절반 폭보다 작아져 있었다. 그래서 조준 중에 캐릭터를 발판 가장자리 밖으로
+	// 절반 넘게 걸치도록 옮길 수 있었고, 그 상태로 드롭하면 바닥이 없는 쪽으로 기울며 엉뚱한 방향으로
+	// 튕겨나가 보이는 문제가 있었다(충돌 버그가 아니라 조준 범위 제한이 캐릭터 크기를 못 따라간 것).
+	const float kCharacterHalfWidth = 1.8f;	// 조준 범위 계산용 참고치(가장 큰 캐릭터 기준으로 넉넉하게)
 	const float kCharacterMass = 1.0f;
 	const float kAimHeightMargin = 4.0f;	// 현재 탑 꼭대기보다 이만큼 위에서 조준 시작
 
@@ -48,6 +52,7 @@ namespace
 	const float kGustDuration = 0.4f;	// 돌풍 지속 시간
 	const float kGustForce = 2.0f;		// 돌풍이 매 프레임 "떨어지는 도형 하나"에만 가하는 옆바람 세기
 	const float kFogDuration = 2.5f;	// 안개 지속 시간
+	const float kFogFadeInDuration = 0.3f;	// 발동 즉시 확 떠버리지 않도록 짧게 페이드인(화면이 하얗게 번쩍인다는 피드백으로 추가)
 
 	// 가을 스테이지: Trait_Gust(한 턴만 터지는 돌풍 특성)보다 약하게, 스테이지 내내 좌우로 흔들리는 바람
 	const float kSeasonWindForce = 0.8f;
@@ -319,7 +324,12 @@ void Game::Update(float dt, const GameInput& input)
 
 	if (fogTimer > 0.0f)
 		fogTimer -= dt;
-	fogAmount = Clamp(fogTimer / kFogDuration, 0.0f, 1.0f);
+
+	// 트리거 즉시 최대 불투명도로 뜨면 화면이 순간적으로 하얗게 번쩍이는 것처럼 보여서,
+	// 발동 후 경과 시간 기준으로 짧게 페이드인한 뒤 나머지 구간은 기존대로 서서히 페이드아웃
+	float fogElapsed = kFogDuration - fogTimer;
+	float fogFadeIn = Clamp(fogElapsed / kFogFadeInDuration, 0.0f, 1.0f);
+	fogAmount = Clamp(fogTimer / kFogDuration, 0.0f, 1.0f) * fogFadeIn;
 
 	// 겨울눈(간섭 특성): 켜진 동안에만 바닥이 미끄럽다(스테이지 계절과 무관하게 특성이 터졌을 때만 적용)
 	if (snowTimer > 0.0f)

@@ -70,9 +70,9 @@ namespace
 		// 원 각각을 자기 반지름의 절반만큼 위로 올리고, 전 캐릭터 공통 1.35배 확대에 치이카와만 추가로 1.5배 더 키움.
 		// 가운데 원은 좌우 원과 같은 크기로 통일.
 		b->BeginCompose();
-		b->AddCircleShape(Vec2(-0.74f, -0.09f), 0.89f);	// 왼쪽(리본) 캐릭터
-		b->AddCircleShape(Vec2( 0.0f,  -0.11f), 0.89f);	// 가운데(흰색) 캐릭터
-		b->AddCircleShape(Vec2( 0.74f, -0.09f), 0.89f);	// 오른쪽(토끼) 캐릭터
+		b->AddCircleShape(Vec2(-0.74f, -0.09f), 0.80f);	// 왼쪽(리본) 캐릭터
+		b->AddCircleShape(Vec2( 0.0f,  -0.11f), 0.80f);	// 가운데(흰색) 캐릭터
+		b->AddCircleShape(Vec2( 0.74f, -0.09f), 0.80f);	// 오른쪽(토끼) 캐릭터
 	}
 
 	// 루피(카피바라 인형): Lupy1.png(333x430, 중심 166.5,215, scale=1/215)
