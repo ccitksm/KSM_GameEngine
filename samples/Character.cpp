@@ -11,6 +11,7 @@ namespace
 	const float kSquashStrength = 0.35f;
 
 	const float kSoundBaselineDuration = 3.0f;
+	const float kRetriggerCooldown = 0.5f;
 
 	const float kRapidDescentSpeed = 8.0f;
 	const float kHeavyInvMassScale = 0.2f;
@@ -144,6 +145,7 @@ Character::Character()
 	, soundElapsed(0.0f)
 	, justStoppedSound(false)
 	, soundHandle(0)
+	, retriggerCooldown(0.0f)
 {
 }
 
@@ -184,6 +186,7 @@ void Character::BeginAim(Body* bodySlot, CharacterKind newKind, CharacterTrait n
 	soundElapsed = 0.0f;
 	justStoppedSound = false;
 	soundHandle = 0;
+	retriggerCooldown = 0.0f;
 }
 
 void Character::MoveHorizontal(float dx, float minX, float maxX)
@@ -235,6 +238,11 @@ void Character::BeginFrame()
 
 void Character::TriggerImpact(float strength)
 {
+	if (retriggerCooldown > 0.0f)
+		return;
+
+	retriggerCooldown = kRetriggerCooldown;
+
 	impactStrength = justImpacted ? Max(impactStrength, strength) : strength;
 	justImpacted = true;
 
@@ -247,6 +255,9 @@ void Character::TriggerImpact(float strength)
 
 void Character::PostStep(float dt)
 {
+	if (retriggerCooldown > 0.0f)
+		retriggerCooldown -= dt;
+
 	if (phase == CharacterPhase_Falling)
 	{
 		if (trait == Trait_RotationLock)

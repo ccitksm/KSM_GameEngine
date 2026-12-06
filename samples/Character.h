@@ -81,6 +81,8 @@ private:
 	float soundElapsed;
 	bool justStoppedSound;
 	int soundHandle;
+
+	float retriggerCooldown;
 };
 
 #endif
