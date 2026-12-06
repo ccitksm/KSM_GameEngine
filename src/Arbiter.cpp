@@ -92,7 +92,6 @@ void Arbiter::PreStep(float inv_dt)
 		Vec2 r1 = c->position - body1->position;
 		Vec2 r2 = c->position - body2->position;
 
-		// Precompute normal mass, tangent mass, and bias.
 		float rn1 = Dot(r1, c->normal);
 		float rn2 = Dot(r2, c->normal);
 		float kNormal = body1->invMass + body2->invMass;
@@ -110,7 +109,6 @@ void Arbiter::PreStep(float inv_dt)
 
 		if (World::accumulateImpulses)
 		{
-			// Apply normal + friction impulse
 			Vec2 P = c->Pn * c->normal + c->Pt * tangent;
 
 			body1->velocity -= body1->invMass * P;
@@ -133,17 +131,14 @@ void Arbiter::ApplyImpulse()
 		c->r1 = c->position - b1->position;
 		c->r2 = c->position - b2->position;
 
-		// Relative velocity at contact
 		Vec2 dv = b2->velocity + Cross(b2->angularVelocity, c->r2) - b1->velocity - Cross(b1->angularVelocity, c->r1);
 
-		// Compute normal impulse
 		float vn = Dot(dv, c->normal);
 
 		float dPn = c->massNormal * (-vn + c->bias);
 
 		if (World::accumulateImpulses)
 		{
-			// Clamp the accumulated impulse
 			float Pn0 = c->Pn;
 			c->Pn = Max(Pn0 + dPn, 0.0f);
 			dPn = c->Pn - Pn0;
@@ -153,7 +148,6 @@ void Arbiter::ApplyImpulse()
 			dPn = Max(dPn, 0.0f);
 		}
 
-		// Apply contact impulse
 		Vec2 Pn = dPn * c->normal;
 
 		b1->velocity -= b1->invMass * Pn;
@@ -162,7 +156,6 @@ void Arbiter::ApplyImpulse()
 		b2->velocity += b2->invMass * Pn;
 		b2->angularVelocity += b2->invI * Cross(c->r2, Pn);
 
-		// Relative velocity at contact
 		dv = b2->velocity + Cross(b2->angularVelocity, c->r2) - b1->velocity - Cross(b1->angularVelocity, c->r1);
 
 		Vec2 tangent = Cross(c->normal, 1.0f);
@@ -171,10 +164,8 @@ void Arbiter::ApplyImpulse()
 
 		if (World::accumulateImpulses)
 		{
-			// Compute friction impulse
 			float maxPt = friction * c->Pn;
 
-			// Clamp friction
 			float oldTangentImpulse = c->Pt;
 			c->Pt = Clamp(oldTangentImpulse + dPt, -maxPt, maxPt);
 			dPt = c->Pt - oldTangentImpulse;
@@ -185,7 +176,6 @@ void Arbiter::ApplyImpulse()
 			dPt = Clamp(dPt, -maxPt, maxPt);
 		}
 
-		// Apply contact impulse
 		Vec2 Pt = dPt * tangent;
 
 		b1->velocity -= b1->invMass * Pt;

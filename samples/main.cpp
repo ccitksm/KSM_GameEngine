@@ -41,7 +41,6 @@ namespace
 	int width = 1280;
 	int height = 720;
 
-	// 카메라: 탑이 높아질수록 줌아웃 + 위로 패닝, 매 프레임 목표값으로 부드럽게 보간
 	const float kBaseZoom = 10.0f;
 	const float kMaxZoom = 40.0f;
 	const float kZoomPerHeight = 0.5f;
@@ -52,19 +51,17 @@ namespace
 	float currentZoom = kBaseZoom;
 	float currentPanY = kBasePanY;
 
-	// 착지 충격에 따른 화면 흔들림
 	const float kShakeImpulseScale = 0.5f;
 	const float kShakeDecayPerSecond = 7.0f;
 	float shakeMagnitude = 0.0f;
 
-	// 이번 프레임 투영행렬의 월드 좌표 경계(마우스 좌표를 월드로 역변환할 때 사용)
 	float projLeft = -1.0f, projRight = 1.0f, projBottom = -1.0f, projTop = 1.0f;
 
-	bool showCollisionDebug = false;	// G키로 토글 - 스프라이트 위에 실제 충돌 도형(와이어프레임)을 겹쳐 그려서 그림과 비교
+	bool showCollisionDebug = false;
 
 	float gustEffectPhase = 0.0f;
 
-	ImFont* casualFont = NULL;	// 조작키 안내 등 HUD용 - 캐쥬얼한 느낌을 위해 툴팁용 기본 폰트보다 크고 굵게 별도 로드
+	ImFont* casualFont = NULL;
 }
 
 static void glfwErrorCallback(int error, const char* description)
@@ -72,7 +69,6 @@ static void glfwErrorCallback(int error, const char* description)
 	printf("GLFW error %d: %s\n", error, description);
 }
 
-// 캐쥬얼한 느낌을 위해 기본값을 큼직한 굵은 한글 폰트(casualFont)로 - 색은 줄마다 다르게 줘서 더 발랄하게
 static void DrawText(int x, int y, const char* string, ImVec4 color = ImVec4(1.0f, 0.75f, 0.55f, 1.0f), ImFont* font = casualFont)
 {
 	ImVec2 p;
@@ -88,8 +84,6 @@ static void DrawText(int x, int y, const char* string, ImVec4 color = ImVec4(1.0
 	ImGui::End();
 }
 
-// 텍스처가 있으면 그 그림을, 없으면 종류별로 색이 다른 자리표시자 네모를 그려서 "글자가 아니라 비주얼"로 구분되게 함.
-// 같은 종류가 대기열에 여러 번 나올 수 있어 ImGui ID 충돌을 막으려고 uniqueId로 PushID를 건다.
 static void DrawCharacterKindIcon(CharacterKind kind, float size, int uniqueId)
 {
 	ImGui::PushID(uniqueId);
@@ -101,8 +95,7 @@ static void DrawCharacterKindIcon(CharacterKind kind, float size, int uniqueId)
 	}
 	else
 	{
-		// 캐릭터 수가 계속 늘어나므로 고정 색상표 대신 종류 인덱스를 색상환에 뿌려서 자동으로 구분되는 색을 만든다.
-		float hue = fmodf((float)kind * 0.61803398875f, 1.0f);	// 황금비 간격 - 인접 인덱스끼리도 색이 잘 겹치지 않음
+		float hue = fmodf((float)kind * 0.61803398875f, 1.0f);
 		ImVec4 color = (ImVec4)ImColor::HSV(hue, 0.55f, 1.0f);
 
 		char label[2] = { GetCharacterKindName(kind)[0], '\0' };
@@ -114,8 +107,6 @@ static void DrawCharacterKindIcon(CharacterKind kind, float size, int uniqueId)
 	ImGui::PopID();
 }
 
-// 화면 오른쪽 위에 "다음 블록" 대기열 미리보기 - Tetris류 next 박스처럼 조작키와 분리된 위치에 표시.
-// 이름 글자 대신 실제 캐릭터 모양(이미지 있으면 이미지, 없으면 색 네모)으로 보여준다.
 static void DrawQueuePanel(Game& game)
 {
 	ImGui::SetNextWindowPos(ImVec2((float)width - 10.0f, 10.0f), ImGuiCond_Always, ImVec2(1.0f, 0.0f));
@@ -125,14 +116,12 @@ static void DrawQueuePanel(Game& game)
 	sprintf(header, "Next (R: Reroll x%d)", game.GetRerollsLeft());
 	ImGui::TextColored(ImColor(230, 153, 153, 255), "%s", header);
 
-	// 대기열은 보여주기 전용(교체 불가) - 그냥 들어올 순서대로 미리보기만 나열
 	for (int i = 0; i < game.GetQueuePreviewCount(); ++i)
 		DrawCharacterKindIcon(game.GetQueuePreview(i), 32.0f, i);
 
 	ImGui::End();
 }
 
-// 충돌 도형 디버그 선
 static void DrawShape(const Shape& shape, const Vec2& pos, const Mat22& R)
 {
 	if (shape.type == Shape_Circle)
@@ -170,9 +159,6 @@ static void DrawBody(Body* body)
 		DrawShape(body->shapes[i], body->position, R);
 }
 
-// body->width 크기의 텍스처 사각형을 그 자리에 그린다. squash는 렌더링 전용 비균등 스케일(통통 튕기는 연출)
-// body->width(충돌 도형 bbox) 안에 텍스처 자신의 가로세로 비율을 유지한 채 "contain"으로 맞춰 그린다.
-// 캐릭터마다 기본/충돌 이미지 해상도·비율이 다를 수 있어서, 그냥 body->width로 꽉 채우면 찌그러져 보임.
 static Vec2 FitHalfSizeToTexture(const Vec2& bodyWidth, const Texture& tex)
 {
 	if (tex.width <= 0 || tex.height <= 0)
@@ -196,13 +182,11 @@ static Vec2 FitHalfSizeToTexture(const Vec2& bodyWidth, const Texture& tex)
 	return 0.5f * size;
 }
 
-// extraScale: 충돌 범위(body->width)는 그대로 둔 채 화면에 그려지는 크기만 키우고 싶을 때(캐릭터를 더 커 보이게) 사용
 static void DrawSprite(Body* body, const Texture& tex, const Vec2& squash, float extraScale = 1.0f)
 {
 	glEnable(GL_TEXTURE_2D);
 	glBindTexture(GL_TEXTURE_2D, tex.glId);
 
-	// PNG 알파 채널(투명 배경)을 실제로 반영하려면 블렌딩을 켜야 한다 - 안 켜면 투명 픽셀도 그냥 불투명하게 칠해짐
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 	glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
@@ -212,8 +196,6 @@ static void DrawSprite(Body* body, const Texture& tex, const Vec2& squash, float
 	h.x *= squash.x * extraScale;
 	h.y *= squash.y * extraScale;
 
-	// 이미지 중심은 body->position(질량중심)이 아니라 body->imageOrigin 지점에 그려야
-	// 손으로 맞춘 충돌 도형(이미지 중심 기준으로 측정)과 정확히 겹친다.
 	Vec2 center = body->position + R * body->imageOrigin;
 
 	Vec2 v0 = center + R * Vec2(-h.x, -h.y);
@@ -232,10 +214,6 @@ static void DrawSprite(Body* body, const Texture& tex, const Vec2& squash, float
 	glDisable(GL_TEXTURE_2D);
 }
 
-// 발판 전용: DrawSprite의 "contain" 맞춤(종횡비 유지)은 가늘고 긴 발판에 쓰면 그림이 극단적으로
-// 쪼그라들어(세로 기준으로 맞추면 가로 폭이 몇 픽셀로 줄어듦) 충돌 범위보다 훨씬 작게 보이는 문제가 있었다
-// ("발판이 보기와 다르게 넓은 범위의 충돌 처리를 가진다"는 피드백의 원인). 그래서 발판은 종횡비를 유지하지 않고
-// body->width를 그대로 꽉 채우되, 가로로는 텍스처 세로 비율에 맞는 타일 크기로 반복시켜 늘어나 보이지 않게 한다.
 static void DrawPlatformSprite(Body* body, const Texture& tex)
 {
 	glEnable(GL_TEXTURE_2D);
@@ -246,13 +224,13 @@ static void DrawPlatformSprite(Body* body, const Texture& tex)
 	glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
 
 	Mat22 R(body->rotation);
-	Vec2 h = 0.5f * body->width;	// 충돌 범위(body->width)를 정확히 그대로 덮음
+	Vec2 h = 0.5f * body->width;
 
 	float tileRepeat = 1.0f;
 	if (tex.width > 0 && tex.height > 0)
 	{
 		float texAspect = (float)tex.width / (float)tex.height;
-		float tileWidth = body->width.y * texAspect;	// 발판 높이에 맞춘 타일 1개의 가로 길이
+		float tileWidth = body->width.y * texAspect;
 		if (tileWidth > 0.0001f)
 			tileRepeat = body->width.x / tileWidth;
 	}
@@ -275,7 +253,6 @@ static void DrawPlatformSprite(Body* body, const Texture& tex)
 	glDisable(GL_TEXTURE_2D);
 }
 
-// 카메라가 줌아웃되어도 항상 화면을 덮도록 넉넉하게 큰 배경판 한 장
 static void DrawBackground(const Texture& tex)
 {
 	if (!tex.valid)
@@ -285,9 +262,6 @@ static void DrawBackground(const Texture& tex)
 	glBindTexture(GL_TEXTURE_2D, tex.glId);
 	glColor3f(1.0f, 1.0f, 1.0f);
 
-	// 고정 크기 쿼드(세상 좌표)로 그리면 카메라가 줌인될수록 그 중 아주 작은 조각만 보여서 배경이 확대되어 보인다.
-	// 그래서 고정 크기 대신 이번 프레임 카메라가 실제로 보고 있는 범위(projLeft/Right/Bottom/Top)에 맞춰 매번 다시 그린다 -
-	// 줌이 달라져도 배경은 항상 화면에 꽉 차게 "맞춰" 보인다(월드에 고정된 배경이 아니라 하늘처럼 카메라를 따라다니는 배경).
 	glBegin(GL_QUADS);
 	glTexCoord2f(0.0f, 1.0f); glVertex2f(projLeft,  projBottom);
 	glTexCoord2f(1.0f, 1.0f); glVertex2f(projRight, projBottom);
@@ -298,7 +272,6 @@ static void DrawBackground(const Texture& tex)
 	glDisable(GL_TEXTURE_2D);
 }
 
-// 안개(간섭) 특성: 탑 전체를 반투명하게 덮어서 잘 안 보이게 방해
 static void DrawFogOverlay(float amount)
 {
 	if (amount <= 0.0f)
@@ -343,7 +316,6 @@ static void ApplyProjection(float zoomValue, float panYValue, float shakeX, floa
 	glOrtho(projLeft, projRight, projBottom, projTop, -1.0, 1.0);
 }
 
-// 마우스 화면 좌표(좌상단 원점, y-down) -> 현재 카메라 기준 월드 좌표
 static Vec2 ScreenToWorld(double mouseX, double mouseY)
 {
 	float ndcX = (float)(mouseX / (double)width);
@@ -353,8 +325,6 @@ static Vec2 ScreenToWorld(double mouseX, double mouseY)
 	return Vec2(worldX, worldY);
 }
 
-// 급강하/회전고정/굳히기/중량화 같은 "캐릭터 성질"만 캐릭터 위에 아이콘으로 표시.
-// 돌풍/안개는 캐릭터 특성이 아니라 맵 환경 효과라서 여기서는 그리지 않고 배경 이펙트로 따로 보여줌
 static bool TraitHasCharacterIcon(CharacterTrait trait)
 {
 	return trait == Trait_RapidDescent || trait == Trait_RotationLock || trait == Trait_Solidify || trait == Trait_Heavy;
@@ -366,7 +336,6 @@ static const ImVec4& GetTraitFallbackColor()
 	return color;
 }
 
-// 텍스처 있으면 그 그림을, 없으면 단색 네모를 center 기준 halfSize 정사각형으로 그린다(월드 좌표계, 회전 없이 항상 똑바로)
 static void DrawWorldIcon(const Vec2& center, float halfSize, const Texture& tex, const ImVec4& fallbackColor)
 {
 	if (tex.valid)
@@ -374,8 +343,6 @@ static void DrawWorldIcon(const Vec2& center, float halfSize, const Texture& tex
 		glEnable(GL_TEXTURE_2D);
 		glBindTexture(GL_TEXTURE_2D, tex.glId);
 
-		// PNG 알파 채널(아이콘 바깥 투명 배경)을 반영하려면 블렌딩을 켜야 한다 - 안 켜면 투명 픽셀의
-		// RGB가 그대로 불투명하게 칠해져서 아이콘 그림 대신 단색 네모(+테두리)처럼 보인다.
 		glEnable(GL_BLEND);
 		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 		glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
@@ -404,15 +371,14 @@ static void DrawWorldIcon(const Vec2& center, float halfSize, const Texture& tex
 	glColor3f(1.0f, 1.0f, 1.0f);
 }
 
-// 캐릭터 오른쪽 위에 특성 아이콘을 그리고, 마우스가 그 위에 있으면 true(호출 쪽에서 툴팁 표시)
 static bool DrawCharacterTraitIcon(Body* body, CharacterTrait trait, const Vec2& mouseWorld)
 {
 	if (!TraitHasCharacterIcon(trait))
 		return false;
 
-	const float kIconHalfSize = 0.34f;	// 기존보다 크게(잘 안 보인다는 피드백)
-	Vec2 visualCenter = body->position + body->imageOrigin;	// 질량중심이 아니라 그림이 실제로 보이는 중심 기준
-	Vec2 center = visualCenter + Vec2(0.5f * body->width.x * 1.05f, 0.5f * body->width.y * 1.05f + 0.5f);	// 훨씬 더 오른쪽 위로
+	const float kIconHalfSize = 0.34f;
+	Vec2 visualCenter = body->position + body->imageOrigin;
+	Vec2 center = visualCenter + Vec2(0.5f * body->width.x * 1.05f, 0.5f * body->width.y * 1.05f + 0.5f);
 
 	DrawWorldIcon(center, kIconHalfSize, Assets::GetTraitIconTexture(trait), GetTraitFallbackColor());
 
@@ -420,7 +386,6 @@ static bool DrawCharacterTraitIcon(Body* body, CharacterTrait trait, const Vec2&
 	return hovered;
 }
 
-// 돌풍(환경 효과): 배경에 방향성 있는 스트릭 라인이 지나가는 연출. amount(0~1)가 클수록 선명, direction(-1/+1)으로 좌우 결정
 static void DrawGustEffect(float amount, float direction)
 {
 	if (amount <= 0.0f)
@@ -461,35 +426,29 @@ static void DrawGustEffect(float amount, float direction)
 	glDisable(GL_BLEND);
 }
 
-// 겨울(환경 효과): 화면 맨 위에서부터 눈이 계속 떨어지는 연출.
-// 카메라가 줌/팬 되는 월드 좌표 대신 화면 픽셀 좌표(ImGui 배경 드로우리스트)로 그려서,
-// 탑이 높아져 카메라가 움직여도 항상 화면 맨 위(y=0)에서 시작해 아래로 떨어지는 것처럼 보인다.
 static void DrawSnowEffect(float phase)
 {
-	ImDrawList* drawList = ImGui::GetOverlayDrawList();	// 이 imgui 버전엔 BackgroundDrawList가 없어서 오버레이 드로우리스트로 화면 전체에 그림
+	ImDrawList* drawList = ImGui::GetOverlayDrawList();
 
 	const int kFlakeCount = 70;
-	const float kFallSpeed = 90.0f;	// 초당 픽셀
+	const float kFallSpeed = 90.0f;
 	const float kSize = 2.5f;
 	const ImU32 kColor = IM_COL32(255, 255, 255, 215);
 
 	for (int i = 0; i < kFlakeCount; ++i)
 	{
-		// 눈송이마다 고정된 가짜-난수 시드(인덱스 기반)로 x 위치·낙하 속도·좌우 흔들림을 다르게 줌
 		float seed = (float)i * 37.123f;
 		float x = fmodf(seed * 17.0f, (float)width);
 		float speed = kFallSpeed * (0.6f + fmodf(seed * 1.7f, 1.0f));
 		float sway = sinf(phase * 1.3f + seed) * 12.0f;
 
-		float y = fmodf(phase * speed + seed * 53.0f, (float)height);	// y=0(화면 맨 위)에서 시작해 아래로 흐름
+		float y = fmodf(phase * speed + seed * 53.0f, (float)height);
 		float fx = x + sway;
 
 		drawList->AddCircleFilled(ImVec2(fx, y), kSize, kColor);
 	}
 }
 
-// 가을(환경 효과): 추상적인 선 대신 실제 낙엽 이미지가 화면을 가로질러 바람에 날리듯 빙글빙글 돌며 떠다니는 연출.
-// 화면 픽셀 좌표 기준(ImGui 오버레이 드로우리스트)이라 카메라 줌/팬과 무관하게 항상 같은 느낌으로 보인다.
 static void DrawAutumnWindEffect(float phase, const Texture& leafTex)
 {
 	if (!leafTex.valid)
@@ -500,9 +459,9 @@ static void DrawAutumnWindEffect(float phase, const Texture& leafTex)
 
 	const int kLeafCount = 10;
 	const float kBaseSize = 34.0f;
-	const float kDriftSpeed = 60.0f;	// 화면을 가로지르는 속도(초당 픽셀)
-	const float kBobAmount = 16.0f;	// 위아래로 살랑거리는 폭
-	const float kSpinSpeed = 1.4f;		// 초당 회전 위상
+	const float kDriftSpeed = 60.0f;
+	const float kBobAmount = 16.0f;
+	const float kSpinSpeed = 1.4f;
 
 	for (int i = 0; i < kLeafCount; ++i)
 	{
@@ -541,7 +500,6 @@ static void Keyboard(GLFWwindow* window, int key, int scancode, int action, int 
 	switch (key)
 	{
 	case GLFW_KEY_ESCAPE:
-		// Quit
 		glfwSetWindowShouldClose(mainWindow, GL_TRUE);
 		break;
 
@@ -588,24 +546,23 @@ static void Keyboard(GLFWwindow* window, int key, int scancode, int action, int 
 		break;
 
 	case GLFW_KEY_R:
-		game.RequestReroll();	// 가방/대기열 리롤(판당 kMaxRerolls회) - 대기열은 미리보기 전용이라 교체 기능은 없음
+		game.RequestReroll();
 		break;
 
 	case GLFW_KEY_MINUS:
-		AdjustSoundVolume(-0.1f);	// 사운드 볼륨 감소
+		AdjustSoundVolume(-0.1f);
 		break;
 
 	case GLFW_KEY_EQUAL:
-		AdjustSoundVolume(0.1f);	// 사운드 볼륨 증가
+		AdjustSoundVolume(0.1f);
 		break;
 
 	case GLFW_KEY_G:
-		showCollisionDebug = !showCollisionDebug;	// 스프라이트 위에 실제 충돌 와이어프레임 겹쳐 그리기 토글
+		showCollisionDebug = !showCollisionDebug;
 		break;
 	}
 }
 
-// 매 프레임 키 상태 직접 읽음 (콜백은 누른 순간만 알림)
 static GameInput PollGameInput(GLFWwindow* window)
 {
 	GameInput input;
@@ -631,7 +588,6 @@ static void Reshape(GLFWwindow*, int w, int h)
 	height = h > 0 ? h : 1;
 
 	glViewport(0, 0, width, height);
-	// 투영행렬은 매 프레임 ApplyProjection()에서 다시 계산한다(카메라가 계속 움직이므로)
 }
 
 int main(int, char**)
@@ -654,7 +610,6 @@ int main(int, char**)
 
 	glfwMakeContextCurrent(mainWindow);
 
-	// Load OpenGL functions using glad
 	int gladStatus = gladLoadGL();
 	if (gladStatus == 0)
 	{
@@ -675,14 +630,11 @@ int main(int, char**)
 	ImGui::CreateContext();
 	ImGui::StyleColorsClassic();
 
-	// 한글 툴팁 표시용 - ImGui 기본 내장 폰트는 한글 글리프가 없어서 그냥 두면 빈 칸으로 보임.
-	// 윈도우 한글판에는 맑은 고딕이 항상 있으니 그걸 로드하고, 없으면(다른 언어판 등) 기본 폰트로 폴백.
 	ImGuiIO& io = ImGui::GetIO();
 	ImFont* koreanFont = io.Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\malgun.ttf", 18.0f, NULL, io.Fonts->GetGlyphRangesKorean());
 	if (!koreanFont)
 		koreanFont = io.Fonts->AddFontDefault();
 
-	// 캐쥬얼한 느낌의 조작키 HUD용 - 맑은 고딕 굵게를 더 크게(없으면 위에서 로드한 폰트로 폴백)
 	casualFont = io.Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\malgunbd.ttf", 24.0f, NULL, io.Fonts->GetGlyphRangesKorean());
 	if (!casualFont)
 		casualFont = koreanFont;
@@ -704,7 +656,6 @@ int main(int, char**)
 		ImGui_ImplGlfw_NewFrame();
 		ImGui::NewFrame();
 
-		// Globally position text
 		ImGui::SetNextWindowPos(ImVec2(10.0f, 10.0f));
 		ImGui::Begin("Overlay", NULL, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoScrollbar);
 		ImGui::End();
@@ -732,7 +683,7 @@ int main(int, char**)
 		DrawQueuePanel(game);
 
 		game.Update(timeStep, PollGameInput(mainWindow));
-		UpdateSounds();	// loop 채널들의 재생이 끝났으면 다시 재생시켜 루프를 흉내냄(Sound.cpp 참고)
+		UpdateSounds();
 
 		const FrameEvents& events = game.GetFrameEvents();
 		if (events.dropped)
@@ -740,9 +691,6 @@ int main(int, char**)
 		if (events.gameOverNewlyTriggered)
 			PlaySoundEffect(Assets::GetGameOverSoundPath());
 
-		// 땅이든 다른 캐릭터든, 부딪힌 캐릭터는 각자 자기 종류의 소리를 낸다.
-		// 캐릭터마다 독립된 사운드 채널(핸들)을 들고 있어서, 여러 캐릭터가 동시에 부딪혀도 소리가
-		// 서로를 끊지 않고 실제로 겹쳐 들린다(Sound.cpp의 다중 채널 참고).
 		for (size_t i = 0; i < events.impactSoundEvents.size(); ++i)
 		{
 			const SoundImpactEvent& e = events.impactSoundEvents[i];
@@ -752,14 +700,12 @@ int main(int, char**)
 		for (size_t i = 0; i < events.stoppedSoundCharacters.size(); ++i)
 			StopSoundEffect(events.stoppedSoundCharacters[i]->GetSoundHandle());
 
-		// 탑이 높아질수록 줌아웃 + 위로 패닝(목표치로 매 프레임 지수 보간)
 		float targetZoom = Clamp(kBaseZoom + game.GetHeightScore() * kZoomPerHeight, kBaseZoom, kMaxZoom);
 		float targetPanY = kBasePanY + game.GetHeightScore() * kPanPerHeight;
 		float lerpFactor = 1.0f - expf(-kCameraLerpSpeed * timeStep);
 		currentZoom += (targetZoom - currentZoom) * lerpFactor;
 		currentPanY += (targetPanY - currentPanY) * lerpFactor;
 
-		// 착지 충격이 강할수록 화면이 크게 흔들렸다가 감쇠
 		if (events.maxImpactStrength > 0.0f)
 			shakeMagnitude = Max(shakeMagnitude, events.maxImpactStrength * kShakeImpulseScale);
 		shakeMagnitude *= expf(-kShakeDecayPerSecond * timeStep);
@@ -779,10 +725,10 @@ int main(int, char**)
 		DrawBackground(Assets::GetBackgroundTexture(season));
 
 		gustEffectPhase += timeStep;
-		DrawGustEffect(game.GetGustAmount(), game.GetGustDirection());	// Trait_Gust(특성) 한 턴짜리 돌풍 연출
+		DrawGustEffect(game.GetGustAmount(), game.GetGustDirection());
 		if (season == Season_Autumn)
-			DrawAutumnWindEffect(gustEffectPhase, Assets::GetAutumnLeafTexture());	// 가을 스테이지 내내 나오는 낙엽 연출
-		if (game.IsSnowing())	// 겨울눈 특성이 터져서 "눈 오는 상태"일 때만(스테이지 계절과 무관)
+			DrawAutumnWindEffect(gustEffectPhase, Assets::GetAutumnLeafTexture());
+		if (game.IsSnowing())
 			DrawSnowEffect(gustEffectPhase);
 
 		const Texture& platformTex = Assets::GetPlatformTexture(season);
@@ -793,7 +739,7 @@ int main(int, char**)
 			{
 				DrawPlatformSprite(platformBody, platformTex);
 				if (showCollisionDebug)
-					DrawBody(platformBody);	// G키: 발판도 실제 충돌 와이어프레임을 겹쳐 그려서 그림과 비교 가능
+					DrawBody(platformBody);
 			}
 			else
 				DrawBody(platformBody);
@@ -809,7 +755,6 @@ int main(int, char**)
 		{
 			Character* c = characters[i];
 
-			// 평소엔 기본 이미지, 충돌 직후 잠깐은 충돌 이미지(없으면 기본 이미지 유지)
 			const Texture* charTex = &Assets::GetCharacterTexture(c->GetKind());
 			if (c->IsShowingImpactPose())
 			{
@@ -820,11 +765,9 @@ int main(int, char**)
 
 			if (charTex->valid)
 			{
-				// 그림을 충돌 범위보다 크게 그리면(과거엔 1.3배) 비주얼과 충돌이 어긋나 보인다는 피드백이 반복돼서
-				// 1.0(그림=충돌 범위 그대로)으로 되돌림 - "캐릭터 사진과 충돌범위가 같아야 한다"는 요구사항이 우선.
 				DrawSprite(c->GetBody(), *charTex, c->GetSquashScale(), 1.0f);
 				if (showCollisionDebug)
-					DrawBody(c->GetBody());	// 실제 충돌 도형을 그림 위에 겹쳐 그려서 둘이 맞는지 바로 비교 가능
+					DrawBody(c->GetBody());
 			}
 			else
 			{

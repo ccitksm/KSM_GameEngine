@@ -14,7 +14,6 @@ namespace
 {
 	void DebugPrintMciError(const wchar_t* cmd, MCIERROR err)
 	{
-		// 파일이 없는 건 README에 적힌 대로 의도된 무음 폴백이라 매번 로그를 남기면 시끄럽기만 하다
 		if (err == 0 || err == MCIERR_FILE_NOT_FOUND)
 			return;
 
@@ -31,14 +30,10 @@ namespace
 	}
 }
 
-// 여러 캐릭터가 거의 동시에 부딪히면 소리가 겹쳐서 치지직거리는 게 더 거슬린다는 피드백으로,
-// 다시 "한 번에 하나만" 재생되는 단일 채널로 되돌렸다(alias 하나만 돌려씀). 대신 너무 빠르게
-// 연달아 재생 요청이 와도 매번 끊고 다시 틀지 않도록 짧은 쿨타임을 둬서 한 소리가 최소한 그만큼은
-// 끊기지 않고 들리게 한다.
 namespace
 {
 	const wchar_t* kAlias = L"sfx";
-	const DWORD kCooldownMs = 120;	// 이 시간 안에 새 재생 요청이 와도 지금 소리를 끊지 않고 무시함
+	const DWORD kCooldownMs = 120;
 
 	bool g_isOpen = false;
 	bool g_loop = false;
@@ -56,8 +51,6 @@ namespace
 		return std::wstring(&wide[0]);
 	}
 
-	// 채널 번호는 더 이상 없지만(단일 채널), 재사용될 때마다 올라가는 세대값으로 오래된 핸들의
-	// StopSoundEffect가 그 사이 새로 재생된 엉뚱한 소리를 끊어버리는 것을 막는다.
 	SoundHandle MakeHandle(int generation)
 	{
 		return generation;
@@ -90,7 +83,7 @@ SoundHandle PlaySoundEffect(const char* path, bool loop)
 
 	DWORD now = timeGetTime();
 	if (g_isOpen && (now - g_lastPlayTick) < kCooldownMs)
-		return 0;	// 쿨타임 중 - 지금 들리는 소리를 끊지 않고 이번 요청은 그냥 무시
+		return 0;
 
 	if (g_isOpen)
 		CloseChannel();
@@ -100,7 +93,7 @@ SoundHandle PlaySoundEffect(const char* path, bool loop)
 	if (openErr != 0)
 	{
 		DebugPrintMciError(openCmd.c_str(), openErr);
-		return 0;	// 파일이 없거나 열기 실패 - 조용히 무시
+		return 0;
 	}
 
 	++g_generation;
@@ -110,8 +103,6 @@ SoundHandle PlaySoundEffect(const char* path, bool loop)
 
 	ApplyVolume();
 
-	// waveaudio MCI 드라이버는 "play ... repeat"를 지원하지 않는다(MCIERR_UNSUPPORTED_FUNCTION로 거부됨) -
-	// 그래서 loop는 UpdateSounds()가 매 프레임 재생 상태를 감시하다가 끝날 때마다 처음부터 다시 play해서 흉내낸다.
 	std::wstring playCmd = std::wstring(L"play ") + kAlias;
 	MCIERROR playErr = mciSendStringW(playCmd.c_str(), NULL, 0, NULL);
 	DebugPrintMciError(playCmd.c_str(), playErr);
@@ -122,7 +113,7 @@ SoundHandle PlaySoundEffect(const char* path, bool loop)
 void StopSoundEffect(SoundHandle handle)
 {
 	if (handle <= 0 || !g_isOpen || handle != g_generation)
-		return;	// 이미 다른 소리로 교체된 뒤라면(세대가 다름) 엉뚱한 소리를 끊지 않도록 무시
+		return;
 
 	CloseChannel();
 }
@@ -142,7 +133,6 @@ void UpdateSounds()
 	wchar_t modeBuf[32] = L"";
 	mciSendStringW(statusCmd.c_str(), modeBuf, 32, NULL);
 
-	// 재생이 끝까지 가서 "stopped"가 되면(일시정지와 구분됨) 처음부터 다시 재생해서 루프를 흉내낸다
 	if (wcscmp(modeBuf, L"stopped") == 0)
 	{
 		std::wstring playCmd = std::wstring(L"play ") + kAlias + L" from 0";

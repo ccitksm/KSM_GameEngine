@@ -5,8 +5,6 @@
 
 namespace
 {
-	// 저장소 경로에 한글이 섞여 있어 CMake -D 매크로로 절대경로를 넘기면 커맨드라인 인코딩 단계에서
-	// 깨질 수 있다(실제로 그랬음). __FILE__은 컴파일러가 같은 소스 인코딩(/utf-8)으로 직접 채워주므로 안전하다.
 	std::string AssetDir()
 	{
 		std::string file = __FILE__;
@@ -21,8 +19,6 @@ namespace
 		return dir + relative;
 	}
 
-	// 캐릭터 이름(파일명 접두사)은 Character.cpp의 등록표가 유일한 출처 - 여긴 중복 보관 안 함.
-	// 이름1.png=평소 모습, 이름2.png=충돌 모습, 이름.wav=전용 사운드.
 	std::string CharacterImagePath(CharacterKind kind, const char* poseSuffix)
 	{
 		std::string relative = std::string("characters/") + GetCharacterKindName(kind) + poseSuffix + ".png";
@@ -38,7 +34,6 @@ namespace
 	const std::string kDropSoundPath = AssetPath("sounds/drop.wav");
 	const std::string kGameOverSoundPath = AssetPath("sounds/gameover.wav");
 
-	// 인덱스는 CharacterTrait 순서와 동일(0=None은 쓰지 않음)
 	const std::string kTraitIconPaths[kCharacterTraitCount] =
 	{
 		"",
@@ -51,7 +46,7 @@ namespace
 		AssetPath("traits/snow.png")
 	};
 
-	const int kSeasonCount = 3;	// Season_Normal, Season_Autumn, Season_Winter(Stage.h)
+	const int kSeasonCount = 3;
 
 	const char* SeasonFileName(StageSeason season)
 	{
@@ -69,7 +64,6 @@ namespace
 	Texture platformTex[kSeasonCount];
 	bool platformLoaded[kSeasonCount] = { false, false, false };
 
-	// 캐릭터 수가 계속 늘어나므로 고정 크기 배열 대신 첫 사용 시 등록된 캐릭터 수만큼 늘려서 쓴다.
 	std::vector<Texture> characterTex;
 	std::vector<bool> characterLoaded;
 

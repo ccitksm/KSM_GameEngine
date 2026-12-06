@@ -43,7 +43,6 @@ void World::Clear()
 
 void World::BroadPhase()
 {
-	// O(n^2) broad-phase, Arbiter는 바디 쌍이 아니라 도형 쌍 단위
 	for (int i = 0; i < (int)bodies.size(); ++i)
 	{
 		Body* bi = bodies[i];
@@ -88,10 +87,8 @@ void World::Step(float dt)
 {
 	float inv_dt = dt > 0.0f ? 1.0f / dt : 0.0f;
 
-	// Determine overlapping bodies and update contact points.
 	BroadPhase();
 
-	// Integrate forces.
 	for (int i = 0; i < (int)bodies.size(); ++i)
 	{
 		Body* b = bodies[i];
@@ -103,7 +100,6 @@ void World::Step(float dt)
 		b->angularVelocity += dt * b->invI * b->torque;
 	}
 
-	// Perform pre-steps.
 	for (ArbIter arb = arbiters.begin(); arb != arbiters.end(); ++arb)
 	{
 		arb->second.PreStep(inv_dt);
@@ -111,10 +107,9 @@ void World::Step(float dt)
 
 	for (int i = 0; i < (int)joints.size(); ++i)
 	{
-		joints[i]->PreStep(inv_dt);	
+		joints[i]->PreStep(inv_dt);
 	}
 
-	// Perform iterations
 	for (int i = 0; i < iterations; ++i)
 	{
 		for (ArbIter arb = arbiters.begin(); arb != arbiters.end(); ++arb)
@@ -128,7 +123,6 @@ void World::Step(float dt)
 		}
 	}
 
-	// Integrate Velocities
 	for (int i = 0; i < (int)bodies.size(); ++i)
 	{
 		Body* b = bodies[i];

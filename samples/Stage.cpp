@@ -8,8 +8,6 @@
 
 namespace
 {
-	// 겨울이라고 항상 미끄러운 게 아니라 "눈 오는 상태"일 때만 미끄럽게(Game::Update에서 매 프레임 덮어씀) -
-	// 여기서는 항상 기본 마찰로 깔고, 실제 겨울 미끄럼 전환은 Game.cpp의 kWinterPlatformFriction 참고.
 	const float kNormalPlatformFriction = 0.3f;
 }
 
@@ -45,7 +43,6 @@ void Stage::Load(const StageDef& def, World& world, Body* platformBodySlots)
 		body->friction = kNormalPlatformFriction;
 		world.Add(body);
 
-		// 회전된 발판(V자 경사 등)은 y+0.5*h만으로는 실제 꼭짓점 높이를 못 구하므로 회전된 AABB로 계산
 		float halfExtentY = 0.5f * p.w * Abs(sinf(p.angle)) + 0.5f * p.h * Abs(cosf(p.angle));
 		float halfExtentX = 0.5f * p.w * Abs(cosf(p.angle)) + 0.5f * p.h * Abs(sinf(p.angle));
 

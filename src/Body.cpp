@@ -11,7 +11,6 @@
 
 #include "box2d-lite/Body.h"
 
-// 바깥 법선 = edge를 시계방향 90도 회전(edge.y, -edge.x)
 static void ComputeFaceNormals(Shape* s)
 {
 	for (int i = 0; i < s->vertexCount; ++i)
@@ -113,14 +112,11 @@ void Body::SetCircle(float r, float m)
 	}
 }
 
-// 삼각형(꼭짓점 O, 다른 두 꼭짓점까지 벡터 u·v)의 무게중심 기준 관성모멘트: I = m*(|u|^2+|v|^2-u·v)/18
 static float TriangleInertia(float m, const Vec2& u, const Vec2& v)
 {
 	return m * (Dot(u, u) + Dot(v, v) - Dot(u, v)) / 18.0f;
 }
 
-// 임의 볼록다각형의 면적·자기중심·자기중심 기준 "면적의 2차모멘트"를 삼각형 팬(기준점 s)으로 적분
-// outAreaInertia/outArea 비율이 곧 단위밀도 관성(iOwn = mass * areaInertia/area), 와인딩(CW/CCW)에 무관하게 비율은 불변
 static void PolygonAreaCentroidInertia(const Vec2* verts, int count, float* outArea, Vec2* outCentroid, float* outAreaInertia)
 {
 	Vec2 s(0.0f, 0.0f);
@@ -154,7 +150,7 @@ static void PolygonAreaCentroidInertia(const Vec2* verts, int count, float* outA
 
 	*outArea = area;
 	*outCentroid = center + s;
-	*outAreaInertia = areaInertia - area * Dot(center, center);	// 점 s 기준 -> 평행축으로 자기중심 기준 이동
+	*outAreaInertia = areaInertia - area * Dot(center, center);
 }
 
 void Body::SetTriangle(const Vec2& v0, const Vec2& v1, const Vec2& v2, float m)
@@ -168,7 +164,6 @@ void Body::SetTriangle(const Vec2& v0, const Vec2& v1, const Vec2& v2, float m)
 	s.radius = 0.0f;
 	s.vertexCount = 3;
 
-	// 세 점을 무게중심 기준으로 이동(Body::position = 원점)
 	Vec2 centroid = (1.0f / 3.0f) * (v0 + v1 + v2);
 	s.centroid.Set(0.0f, 0.0f);
 
@@ -176,7 +171,6 @@ void Body::SetTriangle(const Vec2& v0, const Vec2& v1, const Vec2& v2, float m)
 	Vec2 p1 = v1 - centroid;
 	Vec2 p2 = v2 - centroid;
 
-	// 세 점을 CCW로 정렬, 순서와 무관하게 법선이 항상 바깥을 향함
 	if (Cross(p1 - p0, p2 - p0) < 0.0f)
 		Swap(p1, p2);
 
@@ -252,7 +246,6 @@ void Body::AddTriangleShape(const Vec2& v0, const Vec2& v1, const Vec2& v2)
 	s.radius = 0.0f;
 	s.vertexCount = 3;
 
-	// 이 도형 자신의 중심(세 점의 평균) 기록, EndCompose에서 전체 질량중심으로 다시 옮김
 	s.centroid = (1.0f / 3.0f) * (v0 + v1 + v2);
 
 	Vec2 p0 = v0, p1 = v1, p2 = v2;
@@ -280,7 +273,6 @@ void Body::AddPolygonShape(const Vec2* verts, int count)
 	s.radius = 0.0f;
 	s.vertexCount = count;
 
-	// shoelace 부호로 CCW 보장(법선이 항상 바깥을 향하게)
 	float signedArea2 = 0.0f;
 	for (int i = 0; i < count; ++i)
 	{
@@ -354,8 +346,6 @@ void Body::EndCompose(float totalMass)
 	}
 	com *= 1.0f / totalMass;
 
-	// 도형을 쌓을 때 기준으로 삼은 원점(이미지 중심)은 질량중심 재배치 후 -com 지점으로 밀려난다.
-	// DrawSprite가 이 값을 알아야 스프라이트를 그 지점에 그려서 충돌 도형과 다시 맞출 수 있다.
 	imageOrigin = -1.0f * com;
 
 	for (int i = 0; i < shapeCount; ++i)

@@ -37,21 +37,16 @@ static void Flip(FeaturePair& fp)
 static int ClipSegmentToLine(ClipVertex vOut[2], ClipVertex vIn[2],
 					  const Vec2& normal, float offset, char clipEdge)
 {
-	// Start with no output points
 	int numOut = 0;
 
-	// Calculate the distance of end points to the line
 	float distance0 = Dot(normal, vIn[0].v) - offset;
 	float distance1 = Dot(normal, vIn[1].v) - offset;
 
-	// If the points are behind the plane
 	if (distance0 <= 0.0f) vOut[numOut++] = vIn[0];
 	if (distance1 <= 0.0f) vOut[numOut++] = vIn[1];
 
-	// If the points are on different sides of the plane
 	if (distance0 * distance1 < 0.0f)
 	{
-		// Find intersection point of edge and plane
 		float interp = distance0 / (distance0 - distance1);
 		vOut[numOut].v = vIn[0].v + interp * (vIn[1].v - vIn[0].v);
 		if (distance0 > 0.0f)
@@ -72,7 +67,6 @@ static int ClipSegmentToLine(ClipVertex vOut[2], ClipVertex vIn[2],
 	return numOut;
 }
 
-// SAT 분리축 탐색, shape1 기준 가장 덜 겹치는 면
 static float FindMaxSeparation(int* edgeIndex,
 	const Body* bodyA, const Shape& shapeA,
 	const Body* bodyB, const Shape& shapeB)
@@ -111,7 +105,6 @@ static float FindMaxSeparation(int* edgeIndex,
 	return bestSeparation;
 }
 
-// shape1의 edge1과 가장 반대 방향인 shape2의 변
 static void FindIncidentEdge(ClipVertex c[2],
 	const Body* body1, const Shape& shape1, int edge1,
 	const Body* body2, const Shape& shape2)
@@ -148,7 +141,6 @@ static void FindIncidentEdge(ClipVertex c[2],
 	c[1].fp.e.outEdge2 = (char)(i2 + 1);
 }
 
-// 폴리곤 SAT, 변 개수는 Shape::vertexCount로 가변 처리
 static int CollidePolygons(Contact* contacts,
 	Body* bodyA, const Shape& shapeA,
 	Body* bodyB, const Shape& shapeB)
@@ -206,7 +198,6 @@ static int CollidePolygons(Contact* contacts,
 	float negSideOffset = -Dot(sideNormal, v11);
 	float posSideOffset = Dot(sideNormal, v12);
 
-	// clip incident edge against the two side planes of the reference face
 	ClipVertex clipPoints1[2];
 	ClipVertex clipPoints2[2];
 	int np;
@@ -239,7 +230,6 @@ static int CollidePolygons(Contact* contacts,
 	return numContacts;
 }
 
-// 원 vs 원, normal은 A -> B
 static int CollideCircles(Contact* contacts,
 	Body* bodyA, const Shape& shapeA,
 	Body* bodyB, const Shape& shapeB)
@@ -264,7 +254,6 @@ static int CollideCircles(Contact* contacts,
 	return 1;
 }
 
-// 폴리곤 vs 원, normal은 poly -> circle
 static int CollidePolygonAndCircle(Contact* contacts,
 	Body* polyBody, const Shape& polyShape,
 	Body* circleBody, const Shape& circleShape)
@@ -347,7 +336,6 @@ static int CollidePolygonAndCircle(Contact* contacts,
 	return 1;
 }
 
-// normal은 A -> B
 int Collide(Contact* contacts, Body* bodyA, int shapeIndexA, Body* bodyB, int shapeIndexB)
 {
 	const Shape& shapeA = bodyA->shapes[shapeIndexA];
