@@ -40,6 +40,9 @@ namespace
 	int g_generation = 0;
 	DWORD g_lastPlayTick = 0;
 
+	const wchar_t* kBgmAlias = L"bgm";
+	bool g_bgmIsOpen = false;
+
 	std::wstring Utf8ToWide(const char* utf8)
 	{
 		int wideLen = MultiByteToWideChar(CP_UTF8, 0, utf8, -1, NULL, 0);
@@ -72,6 +75,13 @@ namespace
 		wchar_t cmd[64];
 		swprintf(cmd, 64, L"setaudio %ls volume to %d", kAlias, (int)(g_volume * 1000.0f));
 		mciSendStringW(cmd, NULL, 0, NULL);
+
+		if (g_bgmIsOpen)
+		{
+			wchar_t bgmCmd[64];
+			swprintf(bgmCmd, 64, L"setaudio %ls volume to %d", kBgmAlias, (int)(g_volume * 1000.0f));
+			mciSendStringW(bgmCmd, NULL, 0, NULL);
+		}
 	}
 }
 
@@ -140,6 +150,59 @@ void UpdateSounds()
 	}
 }
 
+void PlayBackgroundMusic(const char* path)
+{
+	if (g_bgmIsOpen)
+		return;
+
+	std::wstring widePath = Utf8ToWide(path);
+	if (widePath.empty())
+		return;
+
+	std::wstring openCmd = L"open \"" + widePath + L"\" alias " + kBgmAlias;
+	MCIERROR openErr = mciSendStringW(openCmd.c_str(), NULL, 0, NULL);
+	if (openErr != 0)
+	{
+		DebugPrintMciError(openCmd.c_str(), openErr);
+		return;
+	}
+
+	g_bgmIsOpen = true;
+	ApplyVolume();
+
+	std::wstring playCmd = std::wstring(L"play ") + kBgmAlias;
+	MCIERROR playErr = mciSendStringW(playCmd.c_str(), NULL, 0, NULL);
+	DebugPrintMciError(playCmd.c_str(), playErr);
+}
+
+void StopBackgroundMusic()
+{
+	if (!g_bgmIsOpen)
+		return;
+
+	std::wstring stopCmd = std::wstring(L"stop ") + kBgmAlias;
+	std::wstring closeCmd = std::wstring(L"close ") + kBgmAlias;
+	mciSendStringW(stopCmd.c_str(), NULL, 0, NULL);
+	mciSendStringW(closeCmd.c_str(), NULL, 0, NULL);
+	g_bgmIsOpen = false;
+}
+
+void UpdateBackgroundMusic()
+{
+	if (!g_bgmIsOpen)
+		return;
+
+	std::wstring statusCmd = std::wstring(L"status ") + kBgmAlias + L" mode";
+	wchar_t modeBuf[32] = L"";
+	mciSendStringW(statusCmd.c_str(), modeBuf, 32, NULL);
+
+	if (wcscmp(modeBuf, L"stopped") == 0)
+	{
+		std::wstring playCmd = std::wstring(L"play ") + kBgmAlias + L" from 0";
+		mciSendStringW(playCmd.c_str(), NULL, 0, NULL);
+	}
+}
+
 void AdjustSoundVolume(float delta)
 {
 	g_volume += delta;
@@ -173,6 +236,18 @@ void StopAllSounds()
 }
 
 void UpdateSounds()
+{
+}
+
+void PlayBackgroundMusic(const char*)
+{
+}
+
+void StopBackgroundMusic()
+{
+}
+
+void UpdateBackgroundMusic()
 {
 }
 

@@ -11,6 +11,10 @@ void StopAllSounds();
 
 void UpdateSounds();
 
+void PlayBackgroundMusic(const char* path);
+void StopBackgroundMusic();
+void UpdateBackgroundMusic();
+
 void AdjustSoundVolume(float delta);
 float GetSoundVolume();
 

@@ -33,6 +33,7 @@ namespace
 
 	const std::string kDropSoundPath = AssetPath("sounds/drop.wav");
 	const std::string kGameOverSoundPath = AssetPath("sounds/gameover.wav");
+	const std::string kBackgroundMusicPath = AssetPath("sounds/1336. Happy Hop.mp3");
 
 	const std::string kTraitIconPaths[kCharacterTraitCount] =
 	{
@@ -168,6 +169,7 @@ namespace Assets
 
 	const char* GetDropSoundPath() { return kDropSoundPath.c_str(); }
 	const char* GetGameOverSoundPath() { return kGameOverSoundPath.c_str(); }
+	const char* GetBackgroundMusicPath() { return kBackgroundMusicPath.c_str(); }
 
 	const char* GetCharacterImpactSoundPath(CharacterKind kind)
 	{

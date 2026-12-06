@@ -647,6 +647,7 @@ int main(int, char**)
 	ApplyProjection(currentZoom, currentPanY, 0.0f, 0.0f);
 
 	game.Init();
+	PlayBackgroundMusic(Assets::GetBackgroundMusicPath());
 
 	while (!glfwWindowShouldClose(mainWindow))
 	{
@@ -684,6 +685,7 @@ int main(int, char**)
 
 		game.Update(timeStep, PollGameInput(mainWindow));
 		UpdateSounds();
+		UpdateBackgroundMusic();
 
 		const FrameEvents& events = game.GetFrameEvents();
 		if (events.dropped)

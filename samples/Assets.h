@@ -17,6 +17,7 @@ namespace Assets
 	const char* GetDropSoundPath();
 	const char* GetGameOverSoundPath();
 	const char* GetCharacterImpactSoundPath(CharacterKind kind);
+	const char* GetBackgroundMusicPath();
 }
 
 #endif
