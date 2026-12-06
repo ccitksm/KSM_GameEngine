@@ -121,19 +121,13 @@ static void DrawQueuePanel(Game& game)
 	ImGui::SetNextWindowPos(ImVec2((float)width - 10.0f, 10.0f), ImGuiCond_Always, ImVec2(1.0f, 0.0f));
 	ImGui::Begin("QueueOverlay", NULL, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoScrollbar);
 
-	static const char* kSwapKeyLabels[] = { "Z", "X", "V" };
-
 	char header[32];
-	sprintf(header, "Next (Reroll x%d)", game.GetRerollsLeft());
+	sprintf(header, "Next (R: Reroll x%d)", game.GetRerollsLeft());
 	ImGui::TextColored(ImColor(230, 153, 153, 255), "%s", header);
 
+	// 대기열은 보여주기 전용(교체 불가) - 그냥 들어올 순서대로 미리보기만 나열
 	for (int i = 0; i < game.GetQueuePreviewCount(); ++i)
-	{
-		const char* keyLabel = (i < 3) ? kSwapKeyLabels[i] : "?";
-		ImGui::TextColored(ImColor(230, 153, 153, 255), "[%s]", keyLabel);
-		ImGui::SameLine();
 		DrawCharacterKindIcon(game.GetQueuePreview(i), 32.0f, i);
-	}
 
 	ImGui::End();
 }
@@ -232,6 +226,49 @@ static void DrawSprite(Body* body, const Texture& tex, const Vec2& squash, float
 	glTexCoord2f(1.0f, 1.0f); glVertex2f(v1.x, v1.y);
 	glTexCoord2f(1.0f, 0.0f); glVertex2f(v2.x, v2.y);
 	glTexCoord2f(0.0f, 0.0f); glVertex2f(v3.x, v3.y);
+	glEnd();
+
+	glDisable(GL_BLEND);
+	glDisable(GL_TEXTURE_2D);
+}
+
+// 발판 전용: DrawSprite의 "contain" 맞춤(종횡비 유지)은 가늘고 긴 발판에 쓰면 그림이 극단적으로
+// 쪼그라들어(세로 기준으로 맞추면 가로 폭이 몇 픽셀로 줄어듦) 충돌 범위보다 훨씬 작게 보이는 문제가 있었다
+// ("발판이 보기와 다르게 넓은 범위의 충돌 처리를 가진다"는 피드백의 원인). 그래서 발판은 종횡비를 유지하지 않고
+// body->width를 그대로 꽉 채우되, 가로로는 텍스처 세로 비율에 맞는 타일 크기로 반복시켜 늘어나 보이지 않게 한다.
+static void DrawPlatformSprite(Body* body, const Texture& tex)
+{
+	glEnable(GL_TEXTURE_2D);
+	glBindTexture(GL_TEXTURE_2D, tex.glId);
+
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+
+	Mat22 R(body->rotation);
+	Vec2 h = 0.5f * body->width;	// 충돌 범위(body->width)를 정확히 그대로 덮음
+
+	float tileRepeat = 1.0f;
+	if (tex.width > 0 && tex.height > 0)
+	{
+		float texAspect = (float)tex.width / (float)tex.height;
+		float tileWidth = body->width.y * texAspect;	// 발판 높이에 맞춘 타일 1개의 가로 길이
+		if (tileWidth > 0.0001f)
+			tileRepeat = body->width.x / tileWidth;
+	}
+
+	Vec2 center = body->position + R * body->imageOrigin;
+
+	Vec2 v0 = center + R * Vec2(-h.x, -h.y);
+	Vec2 v1 = center + R * Vec2( h.x, -h.y);
+	Vec2 v2 = center + R * Vec2( h.x,  h.y);
+	Vec2 v3 = center + R * Vec2(-h.x,  h.y);
+
+	glBegin(GL_QUADS);
+	glTexCoord2f(0.0f,       1.0f); glVertex2f(v0.x, v0.y);
+	glTexCoord2f(tileRepeat, 1.0f); glVertex2f(v1.x, v1.y);
+	glTexCoord2f(tileRepeat, 0.0f); glVertex2f(v2.x, v2.y);
+	glTexCoord2f(0.0f,       0.0f); glVertex2f(v3.x, v3.y);
 	glEnd();
 
 	glDisable(GL_BLEND);
@@ -508,7 +545,7 @@ static void Keyboard(GLFWwindow* window, int key, int scancode, int action, int 
 		glfwSetWindowShouldClose(mainWindow, GL_TRUE);
 		break;
 
-	case GLFW_KEY_R:
+	case GLFW_KEY_F5:
 		game.Init();
 		StopAllSounds();
 		break;
@@ -550,20 +587,8 @@ static void Keyboard(GLFWwindow* window, int key, int scancode, int action, int 
 		World::warmStarting = !World::warmStarting;
 		break;
 
-	case GLFW_KEY_C:
-		game.RequestReroll();	// 가방/대기열 리롤(판당 kMaxRerolls회)
-		break;
-
-	case GLFW_KEY_Z:
-		game.SwapWithQueue(0);	// 대기열 교체: 지금 들고 있는 것과 대기열 순서만 맞바꿈(무제한)
-		break;
-
-	case GLFW_KEY_X:
-		game.SwapWithQueue(1);
-		break;
-
-	case GLFW_KEY_V:
-		game.SwapWithQueue(2);
+	case GLFW_KEY_R:
+		game.RequestReroll();	// 가방/대기열 리롤(판당 kMaxRerolls회) - 대기열은 미리보기 전용이라 교체 기능은 없음
 		break;
 
 	case GLFW_KEY_MINUS:
@@ -619,7 +644,7 @@ int main(int, char**)
 		return -1;
 	}
 
-	mainWindow = glfwCreateWindow(width, height, "Drop Box", NULL, NULL);
+	mainWindow = glfwCreateWindow(width, height, "The Character's Mask", NULL, NULL);
 	if (mainWindow == NULL)
 	{
 		fprintf(stderr, "Failed to open GLFW mainWindow.\n");
@@ -684,9 +709,9 @@ int main(int, char**)
 		ImGui::Begin("Overlay", NULL, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoScrollbar);
 		ImGui::End();
 
-		DrawText(5, 5, "Drop Box", ImVec4(1.0f, 0.55f, 0.25f, 1.0f));
+		DrawText(5, 5, "The Character's Mask", ImVec4(1.0f, 0.55f, 0.25f, 1.0f));
 		DrawText(5, 35, "<- -> 이동 · Q/E 회전 · Space 떨어뜨리기", ImVec4(0.4f, 0.85f, 0.8f, 1.0f));
-		DrawText(5, 65, "C 리롤 · Z/X/V 대기열 교체 · 1~5 스테이지 선택 · R 다시하기 · Esc 종료", ImVec4(0.85f, 0.6f, 0.95f, 1.0f));
+		DrawText(5, 65, "R 리롤 · 1~5 스테이지 선택 · F5 다시하기 · Esc 종료", ImVec4(0.85f, 0.6f, 0.95f, 1.0f));
 		DrawText(5, 95, "- / = 음량 조절 · G 충돌 범위 보기", ImVec4(0.75f, 0.9f, 0.45f, 1.0f));
 
 		char stageBuffer[64];
@@ -707,6 +732,7 @@ int main(int, char**)
 		DrawQueuePanel(game);
 
 		game.Update(timeStep, PollGameInput(mainWindow));
+		UpdateSounds();	// loop 채널들의 재생이 끝났으면 다시 재생시켜 루프를 흉내냄(Sound.cpp 참고)
 
 		const FrameEvents& events = game.GetFrameEvents();
 		if (events.dropped)
@@ -764,7 +790,11 @@ int main(int, char**)
 		{
 			Body* platformBody = game.GetPlatformBodies() + i;
 			if (platformTex.valid)
-				DrawSprite(platformBody, platformTex, Vec2(1.0f, 1.0f));
+			{
+				DrawPlatformSprite(platformBody, platformTex);
+				if (showCollisionDebug)
+					DrawBody(platformBody);	// G키: 발판도 실제 충돌 와이어프레임을 겹쳐 그려서 그림과 비교 가능
+			}
 			else
 				DrawBody(platformBody);
 		}
@@ -790,9 +820,9 @@ int main(int, char**)
 
 			if (charTex->valid)
 			{
-				// 충돌 범위는 그대로 두고 화면에 보이는 그림만 조금 더 크게(캐쥬얼한 느낌으로 더 꽉 차 보이도록)
-				const float kCharacterVisualScale = 1.3f;
-				DrawSprite(c->GetBody(), *charTex, c->GetSquashScale(), kCharacterVisualScale);
+				// 그림을 충돌 범위보다 크게 그리면(과거엔 1.3배) 비주얼과 충돌이 어긋나 보인다는 피드백이 반복돼서
+				// 1.0(그림=충돌 범위 그대로)으로 되돌림 - "캐릭터 사진과 충돌범위가 같아야 한다"는 요구사항이 우선.
+				DrawSprite(c->GetBody(), *charTex, c->GetSquashScale(), 1.0f);
 				if (showCollisionDebug)
 					DrawBody(c->GetBody());	// 실제 충돌 도형을 그림 위에 겹쳐 그려서 둘이 맞는지 바로 비교 가능
 			}

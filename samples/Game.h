@@ -3,7 +3,7 @@
 
 #include <vector>
 #include <deque>
-#include <set>
+#include <map>
 
 #include "box2d-lite/World.h"
 #include "box2d-lite/Body.h"
@@ -80,12 +80,11 @@ public:
 	float GetGustAmount() const { return gustAmount; }
 	float GetGustDirection() const { return gustDirection; }
 
-	// PPT 슬라이드6 "가방/대기열/리롤"
+	// PPT 슬라이드6 "가방/대기열/리롤" - 대기열은 미리보기 전용(교체 불가), 유일한 개입 수단은 리롤뿐
 	void RequestReroll();	// 조준 중인 캐릭터를 가방에 되돌리고 대기열에서 다음을 뽑음, 리롤 횟수 소진 시 무시
 	int GetRerollsLeft() const { return rerollsLeft; }
 	int GetQueuePreviewCount() const { return (int)queue.size(); }
-	CharacterKind GetQueuePreview(int indexAhead) const;	// 0=다음, 1=다다음 ...
-	void SwapWithQueue(int indexAhead);	// 지금 들고 있는 캐릭터와 대기열의 indexAhead번째를 맞바꿈(리롤과 같은 rerollsLeft를 소모, 무제한 아님)
+	CharacterKind GetQueuePreview(int indexAhead) const;	// 0=다음, 1=다다음 ... (보여주기만, 교체 불가)
 
 private:
 	void SpawnAimingCharacter();	// 다음 캐릭터를 조준 상태로 생성
@@ -142,7 +141,12 @@ private:
 	std::deque<CharacterKind> queue;	// 대기열: 앞(index 0)부터 순서대로 소비
 	int rerollsLeft;
 
-	std::set<ArbiterKey> prevArbiterKeys;	// 직전 프레임에 닿아있던 접촉 쌍(새 접촉 판정용)
+	// 접촉 쌍(ArbiterKey)별로 마지막으로 본 프레임 번호 - 단순히 "직전 프레임에 없었으면 새 접촉"으로 보면,
+	// 계속 맞닿아 쉬고 있는 와중에 접촉이 단 한 프레임만 미세하게 끊겼다 다시 잡혀도(box2d-lite 특성상 흔함)
+	// "새 충돌"로 오인해서 쉬지 않고 소리가 계속 울리는 문제가 있었다. 그래서 "최근 kContactGraceFrames 이내에
+	// 본 적 있으면 새 접촉 아님"으로 유예를 둬서, 진짜로 한참 떨어져 있다가 다시 부딪힌 경우만 새 충돌로 본다.
+	std::map<ArbiterKey, int> contactLastSeenFrame;
+	int contactFrameCounter;
 };
 
 #endif

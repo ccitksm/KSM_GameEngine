@@ -36,7 +36,8 @@ public:
 	void Load(const StageDef& def, World& world, Body* platformBodySlots);
 
 	float GetKillY() const { return killY; }
-	float GetGroundTopY() const { return groundTopY; }
+	float GetGroundTopY() const { return groundTopY; }	// 점수 기준점(가장 낮은 발판의 윗면)
+	float GetHighestPlatformTopY() const { return highestPlatformTopY; }	// 회전까지 반영한, 모든 발판 중 가장 높은 윗면(조준 스폰 위치가 발판과 안 겹치게 하는 용도)
 	int GetPlatformCount() const { return platformCount; }
 	StageSeason GetSeason() const { return season; }
 
@@ -47,6 +48,7 @@ public:
 private:
 	float killY;
 	float groundTopY;	// 높이 점수의 기준점
+	float highestPlatformTopY;
 	float leftBoundX;
 	float rightBoundX;
 	int platformCount;

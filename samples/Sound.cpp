@@ -7,25 +7,43 @@
 #include <mmsystem.h>
 #include <vector>
 #include <string>
+#include <stdio.h>
 #pragma comment(lib, "winmm.lib")
 
-// Windows PlaySound는 시스템 전체에 채널이 하나뿐이라, 다른 소리가 재생을 시작하면 이전 소리를
-// 그냥 끊어버린다(여러 캐릭터가 동시에 부딪혀도 마지막 소리만 들림). 여러 소리를 실제로 동시에
-// 들리게 하려면 각자 독립된 MCI 장치 인스턴스가 필요해서, mciSendString으로 채널마다 별도의
-// alias를 열어 돌려쓰는 방식으로 바꿨다(각 alias = 독립된 waveaudio 재생 인스턴스).
 namespace
 {
-	const int kChannelCount = 8;	// 동시에 들릴 수 있는 최대 소리 개수(이 게임 규모에선 충분)
-
-	struct Channel
+	void DebugPrintMciError(const wchar_t* cmd, MCIERROR err)
 	{
-		bool inUse;
-		int generation;	// 채널이 재사용될 때마다 올라감 - 오래된 핸들로 엉뚱한(재사용된) 채널을 멈추는 것을 방지
-	};
+		// 파일이 없는 건 README에 적힌 대로 의도된 무음 폴백이라 매번 로그를 남기면 시끄럽기만 하다
+		if (err == 0 || err == MCIERR_FILE_NOT_FOUND)
+			return;
 
-	Channel g_channels[kChannelCount];
-	int g_nextChannel = 0;
-	float g_volume = 1.0f;
+		char narrowCmd[512];
+		WideCharToMultiByte(CP_UTF8, 0, cmd, -1, narrowCmd, sizeof(narrowCmd), NULL, NULL);
+
+		wchar_t msgW[256] = L"";
+		mciGetErrorStringW(err, msgW, 256);
+		char narrowMsg[512];
+		WideCharToMultiByte(CP_UTF8, 0, msgW, -1, narrowMsg, sizeof(narrowMsg), NULL, NULL);
+
+		fprintf(stderr, "[Sound] MCI fail code=%lu msg=%s cmd=%s\n", (unsigned long)err, narrowMsg, narrowCmd);
+		fflush(stderr);
+	}
+}
+
+// 여러 캐릭터가 거의 동시에 부딪히면 소리가 겹쳐서 치지직거리는 게 더 거슬린다는 피드백으로,
+// 다시 "한 번에 하나만" 재생되는 단일 채널로 되돌렸다(alias 하나만 돌려씀). 대신 너무 빠르게
+// 연달아 재생 요청이 와도 매번 끊고 다시 틀지 않도록 짧은 쿨타임을 둬서 한 소리가 최소한 그만큼은
+// 끊기지 않고 들리게 한다.
+namespace
+{
+	const wchar_t* kAlias = L"sfx";
+	const DWORD kCooldownMs = 120;	// 이 시간 안에 새 재생 요청이 와도 지금 소리를 끊지 않고 무시함
+
+	bool g_isOpen = false;
+	bool g_loop = false;
+	int g_generation = 0;
+	DWORD g_lastPlayTick = 0;
 
 	std::wstring Utf8ToWide(const char* utf8)
 	{
@@ -38,44 +56,28 @@ namespace
 		return std::wstring(&wide[0]);
 	}
 
-	std::wstring AliasFor(int channelIndex)
+	// 채널 번호는 더 이상 없지만(단일 채널), 재사용될 때마다 올라가는 세대값으로 오래된 핸들의
+	// StopSoundEffect가 그 사이 새로 재생된 엉뚱한 소리를 끊어버리는 것을 막는다.
+	SoundHandle MakeHandle(int generation)
 	{
-		wchar_t buf[16];
-		swprintf(buf, 16, L"sfx%d", channelIndex);
-		return std::wstring(buf);
+		return generation;
 	}
 
-	// 채널 번호 + 그 시점의 generation을 하나의 핸들 정수로 합침(생성값이 다르면 그 사이 채널이 재사용된 것)
-	SoundHandle MakeHandle(int channelIndex, int generation)
+	void CloseChannel()
 	{
-		return (channelIndex + 1) * 1000000 + generation;
-	}
-
-	bool DecodeHandle(SoundHandle handle, int& channelIndex, int& generation)
-	{
-		if (handle <= 0)
-			return false;
-
-		channelIndex = (handle / 1000000) - 1;
-		generation = handle % 1000000;
-		return channelIndex >= 0 && channelIndex < kChannelCount;
-	}
-
-	void CloseChannel(int channelIndex)
-	{
-		std::wstring alias = AliasFor(channelIndex);
-		std::wstring stopCmd = L"stop " + alias;
-		std::wstring closeCmd = L"close " + alias;
+		std::wstring stopCmd = std::wstring(L"stop ") + kAlias;
+		std::wstring closeCmd = std::wstring(L"close ") + kAlias;
 		mciSendStringW(stopCmd.c_str(), NULL, 0, NULL);
 		mciSendStringW(closeCmd.c_str(), NULL, 0, NULL);
-		g_channels[channelIndex].inUse = false;
+		g_isOpen = false;
 	}
 
-	void ApplyVolumeToChannel(int channelIndex)
+	float g_volume = 1.0f;
+
+	void ApplyVolume()
 	{
-		std::wstring alias = AliasFor(channelIndex);
 		wchar_t cmd[64];
-		swprintf(cmd, 64, L"setaudio %ls volume to %d", alias.c_str(), (int)(g_volume * 1000.0f));
+		swprintf(cmd, 64, L"setaudio %ls volume to %d", kAlias, (int)(g_volume * 1000.0f));
 		mciSendStringW(cmd, NULL, 0, NULL);
 	}
 }
@@ -86,47 +88,65 @@ SoundHandle PlaySoundEffect(const char* path, bool loop)
 	if (widePath.empty())
 		return 0;
 
-	int channelIndex = g_nextChannel;
-	g_nextChannel = (g_nextChannel + 1) % kChannelCount;
+	DWORD now = timeGetTime();
+	if (g_isOpen && (now - g_lastPlayTick) < kCooldownMs)
+		return 0;	// 쿨타임 중 - 지금 들리는 소리를 끊지 않고 이번 요청은 그냥 무시
 
-	if (g_channels[channelIndex].inUse)
-		CloseChannel(channelIndex);
+	if (g_isOpen)
+		CloseChannel();
 
-	std::wstring alias = AliasFor(channelIndex);
-	std::wstring openCmd = L"open \"" + widePath + L"\" type waveaudio alias " + alias;
-	if (mciSendStringW(openCmd.c_str(), NULL, 0, NULL) != 0)
+	std::wstring openCmd = L"open \"" + widePath + L"\" type waveaudio alias " + kAlias;
+	MCIERROR openErr = mciSendStringW(openCmd.c_str(), NULL, 0, NULL);
+	if (openErr != 0)
+	{
+		DebugPrintMciError(openCmd.c_str(), openErr);
 		return 0;	// 파일이 없거나 열기 실패 - 조용히 무시
+	}
 
-	++g_channels[channelIndex].generation;
-	g_channels[channelIndex].inUse = true;
+	++g_generation;
+	g_isOpen = true;
+	g_loop = loop;
+	g_lastPlayTick = now;
 
-	ApplyVolumeToChannel(channelIndex);
+	ApplyVolume();
 
-	std::wstring playCmd = L"play " + alias + (loop ? L" repeat" : L"");
-	mciSendStringW(playCmd.c_str(), NULL, 0, NULL);
+	// waveaudio MCI 드라이버는 "play ... repeat"를 지원하지 않는다(MCIERR_UNSUPPORTED_FUNCTION로 거부됨) -
+	// 그래서 loop는 UpdateSounds()가 매 프레임 재생 상태를 감시하다가 끝날 때마다 처음부터 다시 play해서 흉내낸다.
+	std::wstring playCmd = std::wstring(L"play ") + kAlias;
+	MCIERROR playErr = mciSendStringW(playCmd.c_str(), NULL, 0, NULL);
+	DebugPrintMciError(playCmd.c_str(), playErr);
 
-	return MakeHandle(channelIndex, g_channels[channelIndex].generation);
+	return MakeHandle(g_generation);
 }
 
 void StopSoundEffect(SoundHandle handle)
 {
-	int channelIndex, generation;
-	if (!DecodeHandle(handle, channelIndex, generation))
-		return;
+	if (handle <= 0 || !g_isOpen || handle != g_generation)
+		return;	// 이미 다른 소리로 교체된 뒤라면(세대가 다름) 엉뚱한 소리를 끊지 않도록 무시
 
-	// generation이 다르면 그 사이 채널이 다른 소리로 재사용된 것 - 엉뚱한 소리를 끊지 않도록 무시
-	if (!g_channels[channelIndex].inUse || g_channels[channelIndex].generation != generation)
-		return;
-
-	CloseChannel(channelIndex);
+	CloseChannel();
 }
 
 void StopAllSounds()
 {
-	for (int i = 0; i < kChannelCount; ++i)
+	if (g_isOpen)
+		CloseChannel();
+}
+
+void UpdateSounds()
+{
+	if (!g_isOpen || !g_loop)
+		return;
+
+	std::wstring statusCmd = std::wstring(L"status ") + kAlias + L" mode";
+	wchar_t modeBuf[32] = L"";
+	mciSendStringW(statusCmd.c_str(), modeBuf, 32, NULL);
+
+	// 재생이 끝까지 가서 "stopped"가 되면(일시정지와 구분됨) 처음부터 다시 재생해서 루프를 흉내낸다
+	if (wcscmp(modeBuf, L"stopped") == 0)
 	{
-		if (g_channels[i].inUse)
-			CloseChannel(i);
+		std::wstring playCmd = std::wstring(L"play ") + kAlias + L" from 0";
+		mciSendStringW(playCmd.c_str(), NULL, 0, NULL);
 	}
 }
 
@@ -138,11 +158,8 @@ void AdjustSoundVolume(float delta)
 	if (g_volume > 1.0f)
 		g_volume = 1.0f;
 
-	for (int i = 0; i < kChannelCount; ++i)
-	{
-		if (g_channels[i].inUse)
-			ApplyVolumeToChannel(i);
-	}
+	if (g_isOpen)
+		ApplyVolume();
 }
 
 float GetSoundVolume()
@@ -162,6 +179,10 @@ void StopSoundEffect(SoundHandle)
 }
 
 void StopAllSounds()
+{
+}
+
+void UpdateSounds()
 {
 }
 

@@ -30,12 +30,13 @@ namespace
 	// 몸통 원 1개 + 양쪽 귀 돌기 2개(작게, 튀어나온 부분만) + 아래 발 돌기 2개
 	void BuildKirby(Body* b)
 	{
+		// 사용자 피드백으로 발들을 살짝 왼쪽 위로 옮김
 		b->BeginCompose();
 		b->AddCircleShape(Vec2( 0.0f,   0.0f), 0.93f);		// 몸통
 		b->AddCircleShape(Vec2(-0.98f,  0.33f), 0.14f);	// 왼쪽 귀(몸통 테두리 밖으로 튀어나온 만큼만)
 		b->AddCircleShape(Vec2( 0.97f,  0.20f), 0.12f);	// 오른쪽 귀
-		b->AddCircleShape(Vec2(-0.55f, -0.97f), 0.11f);	// 왼쪽 발
-		b->AddCircleShape(Vec2( 0.55f, -0.97f), 0.11f);	// 오른쪽 발
+		b->AddCircleShape(Vec2(-0.60f, -0.89f), 0.11f);	// 왼쪽 발
+		b->AddCircleShape(Vec2( 0.50f, -0.89f), 0.11f);	// 오른쪽 발
 	}
 
 	// 에이스: ACE1.png(382x362, 중심 191,181, scale=1/181)
@@ -43,12 +44,14 @@ namespace
 	// 팔 2개는 원이 아니라 삼각형으로 - 팔은 둥글지 않고 어깨에서 손까지 가늘어지는 모양이라 삼각형이 훨씬 덜 남는다.
 	void BuildAce(Body* b)
 	{
+		// 사용자 피드백으로 전체 도형을 추가로 왼쪽(-0.06)으로 옮기고, 다리는 더 세로로 세워지게(각도 증가),
+		// 팔 삼각형은 어깨 쪽(v0) 고정한 채 손 쪽을 어깨로 당겨서 몸통에 더 바짝 붙게 축소함.
 		b->BeginCompose();
-		b->AddCircleShape(Vec2( 0.641f,  0.530f), 0.331f);					// 머리카락(얼굴은 몸통 박스가 이미 덮음)
-		b->AddBoxShape(Vec2( 0.133f, -0.215f), 0.0f,  Vec2(0.884f, 0.994f));	// 몸통(가슴~벨트, 얼굴 아래쪽 포함)
-		b->AddTriangleShape(Vec2( 0.050f, 0.503f), Vec2(-0.448f, 0.061f), Vec2(-0.641f, -0.519f));	// 위로 치켜든 팔(어깨~손)
-		b->AddTriangleShape(Vec2( 0.602f, 0.171f), Vec2( 1.017f, -0.271f), Vec2( 0.878f, -0.823f));	// 앞으로 뻗은 팔(어깨~손)
-		b->AddBoxShape(Vec2(-0.365f, -0.740f), 0.335f, Vec2(1.345f, 0.442f));	// 다리(대각선으로 뻗음)
+		b->AddCircleShape(Vec2( 0.421f,  0.610f), 0.281f);					// 머리카락(얼굴은 몸통 박스가 이미 덮음)
+		b->AddBoxShape(Vec2(-0.007f, -0.055f), 0.0f,  Vec2(0.884f, 0.994f));	// 몸통(가슴~벨트, 얼굴 아래쪽 포함)
+		b->AddTriangleShape(Vec2(-0.090f, 0.663f), Vec2(-0.513f, 0.287f), Vec2(-0.677f, -0.206f));	// 위로 치켜든 팔(어깨~손)
+		b->AddTriangleShape(Vec2( 0.462f, 0.331f), Vec2( 0.815f, -0.045f), Vec2( 0.697f, -0.514f));	// 앞으로 뻗은 팔(어깨~손)
+		b->AddBoxShape(Vec2(-0.505f, -0.580f), 0.42f, Vec2(1.345f, 0.442f));	// 다리(더 세로로 세워진 방향)
 	}
 
 	// 펀치: Punch1.png(230x172)는 배경까지 포함한 통짜 이미지라 박스 하나로 이미지 전체를 그대로 덮는다
@@ -63,35 +66,37 @@ namespace
 	// 머리~몸통 사이 잘록한 윤곽을 살린다(중심 369,207, scale=1/207)
 	void BuildChiikawa(Body* b)
 	{
+		// 사용자 피드백으로 머리·몸통 반지름을 더 줄이고, 좌우 캐릭터 중심도 가운데로 더 좁힘(±0.95 -> ±0.80)
 		b->BeginCompose();
-		b->AddCircleShape(Vec2(-1.188f,  0.179f), 0.531f);	// 왼쪽(리본) 캐릭터 머리
-		b->AddCircleShape(Vec2(-1.188f, -0.546f), 0.483f);	// 왼쪽(리본) 캐릭터 몸통
-		b->AddCircleShape(Vec2( 0.0f,    0.203f), 0.594f);	// 가운데(흰색) 캐릭터 머리
-		b->AddCircleShape(Vec2( 0.0f,   -0.546f), 0.483f);	// 가운데(흰색) 캐릭터 몸통
-		b->AddCircleShape(Vec2( 1.188f,  0.179f), 0.531f);	// 오른쪽(토끼) 캐릭터 머리
-		b->AddCircleShape(Vec2( 1.188f, -0.546f), 0.483f);	// 오른쪽(토끼) 캐릭터 몸통
+		b->AddCircleShape(Vec2(-0.80f,  0.179f), 0.34f);	// 왼쪽(리본) 캐릭터 머리
+		b->AddCircleShape(Vec2(-0.80f, -0.546f), 0.31f);	// 왼쪽(리본) 캐릭터 몸통
+		b->AddCircleShape(Vec2( 0.0f,   0.203f), 0.39f);	// 가운데(흰색) 캐릭터 머리
+		b->AddCircleShape(Vec2( 0.0f,  -0.546f), 0.31f);	// 가운데(흰색) 캐릭터 몸통
+		b->AddCircleShape(Vec2( 0.80f,  0.179f), 0.34f);	// 오른쪽(토끼) 캐릭터 머리
+		b->AddCircleShape(Vec2( 0.80f, -0.546f), 0.31f);	// 오른쪽(토끼) 캐릭터 몸통
 	}
 
 	// 루피(카피바라 인형): Lupy1.png(333x430, 중심 166.5,215, scale=1/215)
 	void BuildLupy(Body* b)
 	{
+		// 사용자 피드백으로 꼬리 돌기를 없애고, 머리·몸통을 계속 더 줄여서 캐릭터 가운데(x=0)에 맞춤
 		b->BeginCompose();
-		b->AddCircleShape(Vec2( 0.016f,  0.326f), 0.488f);	// 머리
-		b->AddCircleShape(Vec2(-0.007f, -0.535f), 0.465f);	// 몸통(배)
+		b->AddCircleShape(Vec2( 0.0f,    0.326f), 0.37f);	// 머리
+		b->AddCircleShape(Vec2( 0.0f,   -0.48f),  0.32f);	// 몸통(배)
 		b->AddCircleShape(Vec2(-0.426f,  0.465f), 0.093f);	// 왼쪽 귀(작게, 튀어나온 만큼만)
 		b->AddCircleShape(Vec2( 0.412f,  0.488f), 0.093f);	// 오른쪽 귀
-		b->AddCircleShape(Vec2( 0.598f, -0.256f), 0.163f);	// 오른쪽 팔/꼬리 돌기
 	}
 
 	// 팝캣(고양이 밈): popcat1.png(256x302, 중심 128,151, scale=1/151)
 	// 고양이 귀는 둥글지 않고 뾰족하므로 원 대신 삼각형으로 구성
 	void BuildPopcat(Body* b)
 	{
+		// 사용자 피드백으로 귀 삼각형들을 위아래로 더 낮추고(높이 축소), 오른쪽 귀는 오른쪽으로 살짝 기울임
 		b->BeginCompose();
 		b->AddCircleShape(Vec2( 0.113f,  0.089f), 0.563f);					// 머리
-		b->AddBoxShape(Vec2( 0.013f, -0.675f), 0.0f, Vec2(1.325f, 0.642f));	// 가슴/어깨
-		b->AddTriangleShape(Vec2(-0.715f, 0.901f), Vec2(-0.550f, 0.172f), Vec2(-0.185f, 0.371f));	// 왼쪽 귀
-		b->AddTriangleShape(Vec2( 0.444f, 1.0f),   Vec2( 0.146f, 0.536f), Vec2( 0.675f, 0.570f));	// 오른쪽 귀
+		b->AddBoxShape(Vec2( 0.013f, -0.593f), 0.0f, Vec2(1.15f, 0.56f));	// 가슴/어깨
+		b->AddTriangleShape(Vec2(-0.680f, 0.767f), Vec2(-0.540f, 0.271f), Vec2(-0.230f, 0.407f));	// 왼쪽 귀
+		b->AddTriangleShape(Vec2( 0.471f, 0.899f), Vec2( 0.173f, 0.626f), Vec2( 0.621f, 0.581f));	// 오른쪽 귀(오른쪽으로 살짝 기울임)
 	}
 
 	const float kDefaultGravityScale = 1.0f;
@@ -196,6 +201,15 @@ void Character::BeginAim(Body* bodySlot, CharacterKind newKind, CharacterTrait n
 	body->position = aimPosition;
 	body->rotation = 0.0f;
 	body->friction = 0.3f;
+
+	// 바디 슬롯은 재시작/스테이지 전환 시 재사용되는데, 이전에 이 슬롯을 쓰던 캐릭터가 남긴 속도·각속도·
+	// 누적힘이 리셋 안 되고 남아있으면 조준 중엔 안 보이다가(world 미등록이라 적분 안 됨) 드롭해서
+	// world에 등록되는 순간 그 잔여 속도가 그대로 적용돼 엉뚱한 방향으로 튕겨나가는 버그가 있었다.
+	body->velocity.Set(0.0f, 0.0f);
+	body->angularVelocity = 0.0f;
+	body->force.Set(0.0f, 0.0f);
+	body->torque = 0.0f;
+
 	phase = CharacterPhase_Aiming;
 
 	prevVelY = 0.0f;

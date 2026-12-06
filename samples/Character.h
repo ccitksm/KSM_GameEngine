@@ -49,7 +49,7 @@ public:
 	void MoveHorizontal(float dx, float minX, float maxX);	// 조준 중 좌우 이동(범위 clamp)
 	void Rotate(float dAngle);	// 조준 중 회전
 	// 조준 확정, World에 등록해 낙하 시작. 특성은 플레이어가 켜고 끄는 게 아니라 이 캐릭터에 뽑힌 순간부터 항상 적용됨
-	// (원치 않으면 드롭하기 전에 리롤/대기열 교체로 다른 캐릭터를 고르는 것이 유일한 대응 수단)
+	// (원치 않으면 드롭하기 전에 리롤(R)로 다른 캐릭터를 고르는 것이 유일한 대응 수단 - 대기열은 미리보기 전용)
 	void Release(World& world);
 	bool IsSlowEnough(float speedEpsilon) const;	// 선속·각속 둘 다 epsilon보다 작은지
 	bool IsFallen(float killY) const;	// killY보다 아래로 떨어졌는지
